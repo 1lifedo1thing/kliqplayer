@@ -214,13 +214,20 @@ class _LecteurAppState extends State<LecteurApp> {
         scaffoldBackgroundColor: Colors.transparent,
         canvasColor: Colors.transparent,
       ),
-      home: Material(
-        type: MaterialType.transparency,
-        child: Focus(
-          focusNode: _keys,
-          autofocus: true,
-          onKeyEvent: _onKey,
-          child: _RiseIn(child: DeviceStage(player: widget.player)),
+      // Pas de `home:` (donc pas de Navigator) : sous chaque page, le
+      // Navigator pose une barrière modale ; la fenêtre étant transparente,
+      // un clic qui la traverse la touche, et Windows bipe (SystemSound
+      // alert → MessageBeep). Un simple Overlay suffit (OverlayPortal du
+      // tiroir).
+      builder: (context, _) => Overlay.wrap(
+        child: Material(
+          type: MaterialType.transparency,
+          child: Focus(
+            focusNode: _keys,
+            autofocus: true,
+            onKeyEvent: _onKey,
+            child: _RiseIn(child: DeviceStage(player: widget.player)),
+          ),
         ),
       ),
     );

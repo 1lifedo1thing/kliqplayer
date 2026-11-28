@@ -1,33 +1,8 @@
 #include "flutter_window.h"
 
-#include <commctrl.h>
-
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
-
-namespace {
-
-// Un clic que Windows juge hors d'une zone cliquable (HTERROR) le fait biper.
-bool IsBeepingClick(UINT const message, LPARAM const lparam) {
-  if (message != WM_SETCURSOR || LOWORD(lparam) != static_cast<WORD>(HTERROR)) {
-    return false;
-  }
-  const UINT mouse = HIWORD(lparam);
-  return mouse == WM_LBUTTONDOWN || mouse == WM_RBUTTONDOWN || mouse == WM_MBUTTONDOWN;
-}
-
-// La vue Flutter est une fenêtre enfant : le message lui arrive d'abord, et
-// elle peut biper sans le passer à la fenêtre principale. On le tait aussi là.
-LRESULT CALLBACK QuietView(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam,
-                           UINT_PTR, DWORD_PTR) {
-  if (IsBeepingClick(message, lparam)) {
-    return TRUE;
-  }
-  return DefSubclassProc(hwnd, message, wparam, lparam);
-}
-
-}  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -51,7 +26,6 @@ bool FlutterWindow::OnCreate() {
   }
   RegisterPlugins(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
-  SetWindowSubclass(flutter_controller_->view()->GetNativeWindow(), QuietView, 1, 0);
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show();
@@ -77,13 +51,6 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
-  // Un clic que Windows juge hors d'une zone cliquable (HTERROR) le fait
-  // biper à chaque fois ; la fenêtre, transparente et découpée autour de
-  // l'iPod, en reçoit à chaque clic. On le tait : le clic suit son cours.
-  if (IsBeepingClick(message, lparam)) {
-    return TRUE;
-  }
-
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =
