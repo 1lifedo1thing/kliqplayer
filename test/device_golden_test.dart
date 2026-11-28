@@ -219,11 +219,11 @@ void main() {
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/classic_shuffle.png'));
     });
 
-    testWidgets('verrou : cadenas, et plus rien ne répond', (tester) async {
+    testWidgets('verrou : cadenas, et le baladeur marche toujours', (tester) async {
       await _show(tester, DeviceStage(player: _player(index: 0), initial: model));
       await tester.tap(find.byKey(const ValueKey('hold')));
       await _frames(tester);
-      await _key(tester, LogicalKeyboardKey.arrowDown, 2); // sans effet
+      await _key(tester, LogicalKeyboardKey.arrowDown, 2); // la sélection descend
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/classic_locked.png'));
       await tester.tap(find.byKey(const ValueKey('hold')));
       await _key(tester, LogicalKeyboardKey.arrowDown);

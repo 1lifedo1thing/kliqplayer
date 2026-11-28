@@ -829,7 +829,6 @@ class _StatusBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const blue = Color(0xFF2E6FCB);
     final text = Text(
       title,
       maxLines: 1,
@@ -837,7 +836,11 @@ class _StatusBar extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
     );
-    final play = Icon(playing ? Icons.play_arrow_rounded : Icons.pause_rounded, size: 15, color: blue);
+    // Le bleu de la barre d'avancement, en dégradé.
+    final play = ShaderMask(
+      shaderCallback: _BarPainter.fill.createShader,
+      child: Icon(playing ? Icons.play_arrow_rounded : Icons.pause_rounded, size: 15, color: Colors.white),
+    );
     const lock = Icon(Icons.lock_rounded, size: 11, color: Color(0xFF4A4F55));
     return Container(
       height: _barH,
@@ -1877,47 +1880,48 @@ class _VolumeBar extends StatelessWidget {
   }
 }
 
-/// Barre bombée façon verre : creux gris, remplissage bleu brillant.
+/// Barre en tube, relevée sur photo d'un vrai écran : bleu ciel pastel,
+/// plus soutenu au milieu et clair sur les bords ; la partie vide est le même
+/// tube en gris clair. Pas de contour, juste une ombre fine dessous.
 class _BarPainter extends CustomPainter {
   const _BarPainter(this.value, this.diamond);
 
   final double value;
   final bool diamond;
 
+  /// (Aussi celui du symbole lecture / pause de la barre du haut.)
+  static const fill = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0xFFA1CBEE), Color(0xFF9BD4F5), Color(0xFF83C9F4), Color(0xFF77C4F7), Color(0xFF92D1F6), Color(0xFFADDDF1), Color(0xFFB5E1EA)],
+    stops: [0, 0.15, 0.42, 0.52, 0.65, 0.85, 1],
+  );
+  static const _empty = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0xFFD2D2D4), Color(0xFFDBDDE0), Color(0xFFC8CCCF), Color(0xFFDADBE0), Color(0xFFE1E3E2)],
+    stops: [0, 0.15, 0.52, 0.7, 1],
+  );
+
   @override
   void paint(Canvas canvas, Size size) {
-    final r = const Radius.circular(2);
-    final track = RRect.fromRectAndRadius(Offset.zero & size, r);
-    canvas.drawRRect(
-      track,
+    final track = Offset.zero & size;
+    // L'ombre fine sous le tube.
+    canvas.drawRect(
+      Rect.fromLTWH(0, size.height, size.width, 2),
       Paint()
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFFBFC4CA), Color(0xFFF4F5F7)],
-        ).createShader(track.outerRect),
+          colors: [Color(0x66576266), Color(0x00576266)],
+        ).createShader(Rect.fromLTWH(0, size.height, size.width, 2)),
     );
+    canvas.drawRect(track, Paint()..shader = _empty.createShader(track));
     final fillW = size.width * value.clamp(0.0, 1.0);
     if (fillW > 0) {
-      final fill = RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, fillW, size.height), r);
-      canvas.drawRRect(
-        fill,
-        Paint()
-          ..shader = const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF9CCCF8), Color(0xFF3A8BE6), Color(0xFF2167CC)],
-            stops: [0, 0.5, 1],
-          ).createShader(fill.outerRect),
-      );
+      final fill = Rect.fromLTWH(0, 0, fillW, size.height);
+      canvas.drawRect(fill, Paint()..shader = _BarPainter.fill.createShader(track));
     }
-    canvas.drawRRect(
-      track,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..color = const Color(0xFF7D838A),
-    );
     if (diamond) {
       final c = Offset(fillW, size.height / 2);
       final h = size.height / 2 + 3;

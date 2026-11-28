@@ -59,9 +59,6 @@ class _DeviceBodyState extends State<DeviceBody> {
     super.dispose();
   }
 
-  /// Le verrou est mis : molette, boutons et touches ne font plus rien.
-  bool get _locked => widget.model.hasScreen && _nav.locked;
-
   /// L'interrupteur de la tranche : le verrou, ou sur un shuffle (qui n'a
   /// pas d'écran à verrouiller) le choix entre lecture dans l'ordre et
   /// aléatoire.
@@ -80,17 +77,6 @@ class _DeviceBodyState extends State<DeviceBody> {
   }
 
   KeyEventResult _onKey(FocusNode _, KeyEvent e) {
-    if (_locked) {
-      // Les touches du baladeur sont prises (sans effet) ; les autres
-      // (Espace, T, Échap) passent.
-      final keys = _nav.keys;
-      final ours = {
-        LogicalKeyboardKey.arrowRight, LogicalKeyboardKey.arrowLeft, LogicalKeyboardKey.arrowUp,
-        LogicalKeyboardKey.arrowDown, LogicalKeyboardKey.enter, LogicalKeyboardKey.numpadEnter,
-        LogicalKeyboardKey.backspace, keys.up, keys.down, keys.enter, keys.back,
-      };
-      return ours.contains(e.logicalKey) ? KeyEventResult.handled : KeyEventResult.ignored;
-    }
     if (e is KeyDownEvent) _nav.touch();
     // Touches › Autres attend une touche : elle est pour lui.
     if (e is KeyDownEvent && _nav.captureKey(e.logicalKey)) return KeyEventResult.handled;
@@ -158,7 +144,6 @@ class _DeviceBodyState extends State<DeviceBody> {
   }
 
   void _scroll(int delta) {
-    if (_locked) return;
     _nav.touch();
     // Sans écran (shuffle), la molette de la souris règle le volume.
     if (!widget.model.hasScreen) {
@@ -182,7 +167,6 @@ class _DeviceBodyState extends State<DeviceBody> {
   /// Bouton enfoncé : le clic sonne tout de suite, l'action attend le
   /// relâchement (ou la fin du délai pour une recherche).
   void _down(WheelZone zone) {
-    if (_locked) return;
     _nav.touch();
     if (zone == WheelZone.none || _held != null) return;
     WheelClick.instance.play();

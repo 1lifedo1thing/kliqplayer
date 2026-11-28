@@ -1376,6 +1376,33 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
     );
   }
 
+  /// Le verrou se pousse aussi de l'extérieur : une zone juste au-dessus de
+  /// lui (au-dessous pour un verrou du bas), hors du boîtier, où l'appareil
+  /// lui-même ne reçoit pas les clics. Toujours là (inactive sans verrou) :
+  /// la retirer décalerait la prise, dessinée après.
+  Widget _holdOutside(Rect dev, double openC) {
+    final h = _model.hold;
+    if (h == null) return const Positioned(left: 0, top: 0, width: 0, height: 0, child: SizedBox());
+    final k = dev.width / _model.size.width, reach = 18 * k;
+    return Positioned(
+      left: dev.left + (h.x - h.width / 2 - 14) * k,
+      top: h.onTop ? dev.top - reach : dev.bottom,
+      width: (h.width + 28) * k,
+      height: reach,
+      child: IgnorePointer(
+        ignoring: openC > 0.05 || _phase != _Swap.none,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            key: const ValueKey('hold-outside'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => (_deviceKey(_model).currentState as _DeviceBodyState?)?._flipSwitch(),
+          ),
+        ),
+      ),
+    );
+  }
+
   /// Sur la façade de l'appareil (qui est dessiné par-dessus les poignées),
   /// le prolongement de leurs zones sensibles vers l'intérieur, jusqu'à mordre
   /// un peu sur l'écran : la souris qui y passe fait sortir les poignées de
@@ -1646,6 +1673,7 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
                 ),
                 deviceLayer,
                 for (final side in const [-1, 1]) ..._hoverInside(side, dev, g.cornerRadius * scale * u, openC),
+                _holdOutside(dev, openC),
                 // Le câble et la prise, par-dessus tout.
                 Positioned.fill(
                   child: IgnorePointer(

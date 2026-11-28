@@ -87,6 +87,20 @@ Future<void> _drag(WidgetTester tester, Offset from, Offset by, {Duration over =
 }
 
 void main() {
+  testWidgets('le verrou se pousse aussi d\'au-dessus du boîtier', (tester) async {
+    await _show(tester);
+    final above = find.byKey(const ValueKey('hold-outside'));
+    final at = tester.getCenter(above);
+    expect(at.dy, lessThan(_device(tester).top), reason: 'hors du boîtier, au-dessus');
+    expect(find.byIcon(Icons.lock_rounded), findsNothing);
+    await tester.tapAt(at);
+    await _settle(tester);
+    expect(find.byIcon(Icons.lock_rounded), findsOneWidget);
+    await tester.tapAt(at);
+    await _settle(tester);
+    expect(find.byIcon(Icons.lock_rounded), findsNothing);
+  });
+
   wheelHidesHandles();
   testWidgets('rangé, il est caché derrière l\'baladeur', (tester) async {
     await _show(tester);
