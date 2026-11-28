@@ -1260,7 +1260,7 @@ class _TiltedArtwork extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const reflection = 34.0;
+    const reflection = 46.0;
     return Transform(
       alignment: Alignment.centerLeft,
       transform: Matrix4.identity()
@@ -1291,6 +1291,7 @@ class _TiltedArtwork extends StatelessWidget {
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
                           colors: [Color(0x99FFFFFF), Color(0xFFFFFFFF)],
+                          stops: [0, 0.8],
                         ),
                       ),
                     ),
