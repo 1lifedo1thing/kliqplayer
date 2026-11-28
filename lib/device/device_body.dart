@@ -133,6 +133,9 @@ class _DeviceBodyState extends State<DeviceBody> {
     });
   }
 
+  /// Tenu pour le déplacer (pas quand le verrou est mis).
+  bool _grabbed = false;
+
   /// Le gestionnaire de fenêtres prend la main : la fenêtre suit le
   /// pointeur jusqu'au relâchement (sans effet sans vraie fenêtre, dans
   /// les tests).
@@ -269,12 +272,15 @@ class _DeviceBodyState extends State<DeviceBody> {
             Positioned.fill(
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
+                // Verrou mis : il ne bouge plus (on s'en sert toujours).
                 onPanStart: (d) {
-                  if (!(widget.onHoldBegin?.call(d.globalPosition) ?? false)) _moveWindow();
+                  if (_grabbed = !_nav.locked) {
+                    if (!(widget.onHoldBegin?.call(d.globalPosition) ?? false)) _moveWindow();
+                  }
                 },
-                onPanUpdate: (d) => widget.onHoldUpdate?.call(d.globalPosition),
-                onPanEnd: (_) => widget.onHoldEnd?.call(),
-                onPanCancel: () => widget.onHoldEnd?.call(),
+                onPanUpdate: (d) => _grabbed ? widget.onHoldUpdate?.call(d.globalPosition) : null,
+                onPanEnd: (_) => _grabbed ? widget.onHoldEnd?.call() : null,
+                onPanCancel: () => _grabbed ? widget.onHoldEnd?.call() : null,
                 // Couche à part : un appui (bouton, molette, verrou) ne fait pas
                 // redessiner le boîtier, ni ses ombres floues.
                 child: RepaintBoundary(child: CustomPaint(painter: m.body)),

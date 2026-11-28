@@ -358,8 +358,8 @@ class DeviceNav extends ChangeNotifier {
   // --- Verrou (Hold) -------------------------------------------------------------
 
   /// Le verrou est mis : les poignées autour du baladeur ne sortent plus (on
-  /// ne change pas de modèle ni de taille par mégarde) ; le baladeur, lui,
-  /// marche toujours. Un cadenas s'affiche dans la barre de titre.
+  /// ne change pas de modèle ni de taille par mégarde) et on ne peut plus le
+  /// déplacer ; ses boutons et sa molette, eux, marchent toujours. Un cadenas s'affiche dans la barre de titre.
   bool locked = false;
 
   void toggleLock() {

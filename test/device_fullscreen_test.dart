@@ -241,6 +241,34 @@ void main() {
       expect(end.center.dy, closeTo(home.center.dy, 0.5));
     });
 
+    testWidgets('verrou mis, il ne se déplace plus', (tester) async {
+      tester.view
+        ..physicalSize = window
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      DeviceStage.debugDragInside = true;
+      addTearDown(() => DeviceStage.debugDragInside = false);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Material(
+            type: MaterialType.transparency,
+            child: DeviceStage(player: PlayerController.preview(), initial: const ClassicModel()),
+          ),
+        ),
+      );
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('hold')));
+      await settle(tester);
+      final home = tester.getRect(find.byType(DeviceBody));
+      final gesture = await tester.startGesture(Offset(home.left + 12, home.center.dy));
+      await gesture.moveBy(const Offset(30, 10));
+      await gesture.moveBy(const Offset(220, 70));
+      await tester.pump();
+      expect(tester.getRect(find.byType(DeviceBody)), home);
+      await gesture.up();
+      await settle(tester);
+    });
+
     testWidgets('grande fenêtre : chaque modèle garde la taille qu\'il a dans sa propre fenêtre', (tester) async {
       tester.view
         ..physicalSize = window

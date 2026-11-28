@@ -1273,7 +1273,9 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
       // Un peu moins haut que l'appareil au repos : il sort de derrière lui,
       // à sa mesure (en changeant d'appareil, il grandit ou rétrécit en
       // douceur, voir [_morph]).
-      drawerHeight: shown * 0.9,
+      // À la mesure de l'appareil une fois rétréci pour lui : jamais plus haut
+      // (sauf un tout petit, un shuffle : il y serait trop court pour servir).
+      drawerHeight: math.max(shown * room, math.min(shown, 180.0)) * 0.9,
       drawerScale: ds,
     );
   }
