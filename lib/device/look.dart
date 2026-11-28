@@ -36,6 +36,9 @@ abstract class ScreenLook {
   /// Écran monochrome.
   bool get mono => false;
 
+  /// Filtre posé sur tout l'écran (une autre teinte du même LCD), ou rien.
+  ColorFilter? get screenTint => null;
+
   /// Ce que le bouton central fait défiler sur « En lecture ».
   List<NowPlayingMode> get centerCycle => const [NowPlayingMode.scrub];
 

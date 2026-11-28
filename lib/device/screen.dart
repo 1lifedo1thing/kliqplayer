@@ -182,7 +182,7 @@ class _DeviceScreenState extends State<DeviceScreen> with SingleTickerProviderSt
     final ownBars = leaving != null && _barShare(leaving) != _barShare(nav.page);
     return DefaultTextStyle(
       style: look.textStyle,
-      child: _PowerOff(on: screenPower.value, look: look, child: _Backlight(lit: _lit, tint: look.unlit, child: ColoredBox(
+      child: _PowerOff(on: screenPower.value, look: look, child: _tinted(look, _Backlight(lit: _lit, tint: look.unlit, child: ColoredBox(
         // Cover Flow et l'écran « En lecture » du nano 4G sont sombres bord à
         // bord : un fond clair dessous filtrerait en liseré le long des bords
         // de l'écran (lissage des arêtes).
@@ -221,7 +221,7 @@ class _DeviceScreenState extends State<DeviceScreen> with SingleTickerProviderSt
             if (!ownBars) Positioned(left: 0, top: 0, height: look.barHeight, width: w * _barShare(nav.page), child: _bar(nav.page)),
           ],
         ),
-      ))),
+      )))),
     );
   }
 
@@ -342,8 +342,13 @@ class ScreenOff extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
+      // (Sans sa teinte : le bleu vient du rétroéclairage, éteint ici.)
       ColoredBox(color: look.background, child: ColoredBox(color: look.unlit));
 }
+
+/// [child] sous la teinte de l'écran de [look], s'il en a une.
+Widget _tinted(ScreenLook look, Widget child) =>
+    look.screenTint == null ? child : ColorFiltered(colorFilter: look.screenTint!, child: child);
 
 // --- Menus ---------------------------------------------------------------------
 

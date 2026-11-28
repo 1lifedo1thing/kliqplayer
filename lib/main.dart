@@ -41,7 +41,11 @@ Future<void> main() async {
       fillWorkArea(window);
     } else {
       final work = primaryWorkArea();
-      final size = fitWindowSize(DeviceStage.savedModel.windowSize, work);
+      final wanted = DeviceStage.savedModel.windowSize;
+      // Linux : la place du câble est gardée en haut et en bas (25 % de la
+      // hauteur chaque fois, au lieu de 20 % d'un seul côté) ; la fenêtre
+      // grandit d'autant pour que le baladeur garde sa taille.
+      final size = fitWindowSize(Platform.isLinux ? Size(wanted.width, wanted.height * 0.8 / 0.5) : wanted, work);
       if (Platform.isLinux && work != null) {
         // Taille et place d'un coup, au milieu de la zone de travail : centrer
         // après coup se ferait avec l'ancienne taille, et le bas du baladeur

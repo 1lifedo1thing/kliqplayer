@@ -960,7 +960,7 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
       fromBelow: !_model.jackOnTop,
       shiftY: _backY.value,
       glow: Curves.easeInOut.transform(_glow),
-      fade: _dragsInside ? 0 : stage.size.height * 0.12,
+      fade: _dragsInside ? 0 : stage.size.height * 0.22,
     );
   }
 
@@ -1282,11 +1282,19 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
 
   /// Marge autour de l'appareil : son ombre, et la place pour la prise (ou,
   /// fenêtre réglée par l'appli, ce qui le met là où il est à l'écran).
-  EdgeInsets _devicePadding(double w, double h) =>
-      _managedPadding(w, h) ??
-      (_model.jackOnTop
-          ? _model.margin.copyWith(top: math.max(_model.margin.top, _cableRoom(h)))
-          : _model.margin.copyWith(bottom: math.max(_model.margin.bottom, _cableRoom(h))));
+  EdgeInsets _devicePadding(double w, double h) {
+    final managed = _managedPadding(w, h);
+    if (managed != null) return managed;
+    final m = _model, room = _cableRoom(h);
+    // Linux : la place du câble des deux côtés, pour que tous les modèles
+    // tombent au même endroit, prise en haut ou en bas.
+    if (_remember && Platform.isLinux) {
+      return m.margin.copyWith(top: math.max(m.margin.top, room), bottom: math.max(m.margin.bottom, room));
+    }
+    return m.jackOnTop
+        ? m.margin.copyWith(top: math.max(m.margin.top, room))
+        : m.margin.copyWith(bottom: math.max(m.margin.bottom, room));
+  }
 
   /// Taille maximale de l'appareil, en part de sa taille dessinée. En plein
   /// écran (Windows) rien ne le borne : il prend celle qu'il a dans sa propre
@@ -1321,7 +1329,11 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
   /// Hauteur gardée pour le câble. En plein écran (Windows) elle est
   /// plafonnée : sur un portable (écran mis à l'échelle, peu de hauteur),
   /// le baladeur garde ainsi presque toute sa taille.
-  double _cableRoom(double h) => _full != null ? math.min(h * 0.2, 110) : h * 0.2;
+  /// Sous Linux, un peu plus, et des deux côtés (voir [_devicePadding] ; sa
+  /// fenêtre de départ grandit d'autant, voir main.dart) : le câble s'y
+  /// arrêtait trop court.
+  double _cableRoom(double h) =>
+      _full != null ? math.min(h * 0.2, 110) : h * (_remember && Platform.isLinux ? 0.25 : 0.2);
 
   /// Taille des poignées (tiroir, déplacement) : elles suivent l'appareil quand
   /// il rapetisse à l'écran, sans descendre sous la moitié de leur taille

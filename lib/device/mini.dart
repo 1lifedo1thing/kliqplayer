@@ -112,7 +112,7 @@ class MiniModel extends DeviceModel {
   HoldSwitch? get hold => const HoldSwitch(75);
 
   @override
-  ScreenLook get look => const MiniLook();
+  ScreenLook get look => color.gen2 ? const MiniLook(bluish: true) : const MiniLook();
 
   @override
   CustomPainter get body => _MiniBodyPainter(color);
@@ -249,7 +249,28 @@ const double _barH = 18;
 /// Écran monochrome rétroéclairé, à deux tons. Par défaut celui du Mini
 /// (138 × 110, 5 lignes) ; les premières générations en ont un plus grand.
 class MiniLook extends ScreenLook {
-  const MiniLook({this.size = const Size(138, 110), this.visibleRows = 5, this.font = _font, this.ratings = true});
+  const MiniLook({
+    this.size = const Size(138, 110),
+    this.visibleRows = 5,
+    this.font = _font,
+    this.ratings = true,
+    this.bluish = false,
+  });
+
+  /// LCD bleuté, encre bleu nuit (Mini 2G) au lieu du gris.
+  final bool bluish;
+
+  // Envoie le gris (#C3C6BC) sur #B5C1D5 et l'encre (#2E302C) sur #2B2C55,
+  // canal par canal : les tons entre les deux (trame de la pochette) suivent.
+  static const _bluish = ColorFilter.matrix([
+    0.9262, 0, 0, 0, 0.4, //
+    0, 0.9933, 0, 0, -3.68,
+    0, 0, 0.8889, 0, 45.89,
+    0, 0, 0, 1, 0,
+  ]);
+
+  @override
+  ColorFilter? get screenTint => bluish ? _bluish : null;
 
   /// Police de l'écran : Chicago sur les deux premières générations.
   final String font;

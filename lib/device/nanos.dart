@@ -490,7 +490,9 @@ class AnodizedBodyPainter extends CustomPainter {
         // le large reflet qui descend à droite du milieu. Anodisé : les
         // reflets changent de teinte et les ombres aussi (voir [_anodizedLight]).
         final lit = _anodizedLight(c.light), litBase = _anodizedLight(c.base);
-        final shade = _anodizedShade(c.dark), deep = _anodizedShade(c.deep);
+        // (Le noir garde ses ombres neutres, d'avant la 1.3.0 : brunies, il
+        // tirait sur le marron.)
+        final shade = c.isBlack ? c.dark : _anodizedShade(c.dark), deep = c.isBlack ? c.deep : _anodizedShade(c.deep);
         canvas.drawRect(
           all,
           Paint()
@@ -525,6 +527,8 @@ class AnodizedBodyPainter extends CustomPainter {
         );
         // Lumière en biais sur le métal : une large bande douce et une plus
         // fine plus bas, qui traversent la teinte du bas à gauche vers le haut à droite.
+        // (Pas sur le noir.)
+        if (c.isBlack) break;
         canvas.drawRect(
           all,
           Paint()

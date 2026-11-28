@@ -118,10 +118,10 @@ class JackPainter extends CustomPainter {
     final sleeveTop = bodyTop - JackGeometry.sleeveLength * s;
     final x = base.dx;
 
-    // Fondu sur le câble noir seulement, et sur sa moitié du bas au plus :
-    // peu de place sous le baladeur (nano 3G), il resterait sinon à peine
-    // visible.
-    final edge = exitY + 40, end = math.min(edge + fade, (edge + sleeveTop - 4 * s) / 2);
+    // Fondu sur le câble noir seulement, et sur ses deux tiers du bas au
+    // plus : peu de place sous le baladeur (nano 3G), il resterait sinon à
+    // peine visible.
+    final edge = exitY + 40, end = math.min(edge + fade, edge + (sleeveTop - 4 * s - edge) * 2 / 3);
     if (fade > 0 && end > edge) {
       canvas.saveLayer(null, Paint());
       _cable(canvas, Offset(x, sleeveTop + 3 * s), Offset(anchorX, exitY));
