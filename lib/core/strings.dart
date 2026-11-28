@@ -64,6 +64,7 @@ const _strings = <String, List<String>>{
   'Lecture aléatoire': ['Shuffle', 'Aleatorio', 'Zufällig'],
   'Répéter': ['Repeat', 'Repetir', 'Wiederholen'],
   'Non': ['Off', 'No', 'Aus'],
+  'Pochette': ['Artwork', 'Carátula', 'Cover'],
   'Oui': ['On', 'Sí', 'Ein'],
   'Commandes': ['Controls', 'Controles', 'Steuerung'],
   'Fenêtre': ['Window', 'Ventana', 'Fenster'],

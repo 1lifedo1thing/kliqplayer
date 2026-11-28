@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart' hide RepeatMode;
@@ -238,10 +239,10 @@ class _MiniGlassPainter extends CustomPainter {
 
 // --- Écran monochrome ------------------------------------------------------------
 
-// Relevés sur l'écran rétroéclairé des photos officielles : fond bleuté, encre
-// bleu nuit.
-const _ink = Color(0xFF2B2C55);
-const _lcd = Color(0xFFB5C1D5);
+// Un LCD gris à peine vert-jaune, encre gris foncé : la teinte d'une photo
+// d'un vrai 2G (celles d'Apple, retouchées, le font bleu).
+const _ink = Color(0xFF2E302C);
+const _lcd = Color(0xFFC3C6BC);
 const _font = 'Noto Sans';
 const double _barH = 18;
 
@@ -292,7 +293,7 @@ class MiniLook extends ScreenLook {
 
   /// Écran LCD sans rétroéclairage : gris terne, le texte reste lisible.
   @override
-  Color get unlit => const Color(0x7A4E5A5E);
+  Color get unlit => const Color(0x7A52554C);
 
   @override
   Widget statusBar({
@@ -375,7 +376,9 @@ class MiniLook extends ScreenLook {
   Widget empty() => Center(child: Text(tr('Aucun élément')));
 
   @override
-  Widget nowPlaying(PlayerController player, NowPlayingMode mode) => _NowPlaying(player: player, mode: mode);
+  Widget nowPlaying(PlayerController player, NowPlayingMode mode) =>
+      // La pochette aussi grande que l'écran le laisse (plus petit sur le Mini).
+      _NowPlaying(player: player, mode: mode, art: size.height > 120 ? 62 : 46);
 }
 
 class _BatteryPainter extends CustomPainter {
@@ -437,10 +440,13 @@ String _time(Duration d) {
 
 /// Pas de pochette sur le Mini : trois lignes centrées et la barre.
 class _NowPlaying extends StatelessWidget {
-  const _NowPlaying({required this.player, required this.mode});
+  const _NowPlaying({required this.player, required this.mode, required this.art});
 
   final PlayerController player;
   final NowPlayingMode mode;
+
+  /// Côté de la pochette, en pixels de l'écran.
+  final int art;
 
   @override
   Widget build(BuildContext context) {
@@ -450,7 +456,21 @@ class _NowPlaying extends StatelessWidget {
     // baladeur ; rien si le morceau a été lancé ailleurs (appli Spotify).
     final position = player.queueIndex >= 0 ? trOf(player.queueIndex + 1, player.nowPlaying.length) : '';
 
-    Widget line(String text, TextStyle style) => Center(child: Marquee(text, style: style));
+    // La pochette à gauche, le texte à côté (sinon centré, comme sur l'appareil).
+    final cover = monoCover.value ? player.cover : null;
+    Widget line(String text, TextStyle style) =>
+        cover == null ? Center(child: Marquee(text, style: style)) : Align(alignment: Alignment.centerLeft, child: Marquee(text, style: style));
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        line(track.title, const TextStyle(fontSize: 11.5)),
+        const SizedBox(height: 4),
+        line(track.artist, const TextStyle(fontSize: 10, fontWeight: FontWeight.w500)),
+        const SizedBox(height: 3),
+        line(track.album, const TextStyle(fontSize: 10, fontWeight: FontWeight.w500)),
+      ],
+    );
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(5, 3, 5, 0),
@@ -470,11 +490,10 @@ class _NowPlaying extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          line(track.title, const TextStyle(fontSize: 11.5)),
-          const SizedBox(height: 4),
-          line(track.artist, const TextStyle(fontSize: 10, fontWeight: FontWeight.w500)),
-          const SizedBox(height: 3),
-          line(track.album, const TextStyle(fontSize: 10, fontWeight: FontWeight.w500)),
+          if (cover == null)
+            text
+          else
+            Row(children: [_MonoArtwork(bytes: cover, size: art), const SizedBox(width: 6), Expanded(child: text)]),
           const Spacer(),
           SizedBox(
             height: 22,
@@ -580,4 +599,92 @@ class _BarPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _BarPainter old) => old.value != value || old.diamond != diamond;
+}
+
+/// La pochette telle que l'afficherait l'écran monochrome : à sa
+/// résolution, en quatre niveaux entre le fond et l'encre, tramée.
+class _MonoArtwork extends StatefulWidget {
+  const _MonoArtwork({required this.bytes, required this.size});
+
+  final Uint8List bytes;
+  final int size;
+
+  @override
+  State<_MonoArtwork> createState() => _MonoArtworkState();
+}
+
+class _MonoArtworkState extends State<_MonoArtwork> {
+  ui.Image? _image;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(_MonoArtwork old) {
+    super.didUpdateWidget(old);
+    if (old.bytes != widget.bytes || old.size != widget.size) _load();
+  }
+
+  @override
+  void dispose() {
+    _image?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final bytes = widget.bytes, n = widget.size;
+    try {
+      final codec = await ui.instantiateImageCodec(bytes, targetWidth: n, targetHeight: n);
+      final frame = (await codec.getNextFrame()).image;
+      final data = await frame.toByteData();
+      frame.dispose();
+      if (data == null) return;
+      ui.decodeImageFromPixels(lcdDither(data.buffer.asUint8List(), n, _lcd, _ink), n, n, ui.PixelFormat.rgba8888, (img) {
+        if (!mounted || widget.bytes != bytes) return img.dispose();
+        setState(() {
+          _image?.dispose();
+          _image = img;
+        });
+      });
+    } catch (_) {} // image illisible : pas de pochette
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.size.toDouble();
+    return Container(
+      width: s,
+      height: s,
+      foregroundDecoration: BoxDecoration(border: Border.all(color: _ink, width: 0.5)),
+      child: RawImage(image: _image, width: s, height: s, filterQuality: FilterQuality.none),
+    );
+  }
+}
+
+/// [rgba] (un carré de côté [n]) en quatre niveaux de [light] à [dark],
+/// tramés (Bayer 4 × 4), le contraste étiré comme le ferait l'écran.
+Uint8List lcdDither(Uint8List rgba, int n, Color light, Color dark) {
+  const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  final lum = List<double>.generate(n * n, (i) => 0.299 * rgba[i * 4] + 0.587 * rgba[i * 4 + 1] + 0.114 * rgba[i * 4 + 2]);
+  var lo = lum.reduce((a, b) => a < b ? a : b), hi = lum.reduce((a, b) => a > b ? a : b);
+  // Presque uni : on ne l'étire pas (il virerait au noir).
+  if (hi - lo < 24) (lo, hi) = (0, 255);
+  final shades = [for (var l = 0; l < 4; l++) Color.lerp(light, dark, l / 3)!];
+  final out = Uint8List(n * n * 4);
+  for (var y = 0; y < n; y++) {
+    for (var x = 0; x < n; x++) {
+      final i = y * n + x;
+      final d = 1 - (lum[i] - lo) / (hi - lo);
+      final level = (d * 3 + (bayer[(y & 3) * 4 + (x & 3)] + 0.5) / 16 - 0.5).round().clamp(0, 3);
+      final c = shades[level];
+      out[i * 4] = (c.r * 255).round();
+      out[i * 4 + 1] = (c.g * 255).round();
+      out[i * 4 + 2] = (c.b * 255).round();
+      out[i * 4 + 3] = 255;
+    }
+  }
+  return out;
 }

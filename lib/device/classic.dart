@@ -1274,29 +1274,25 @@ class _TiltedArtwork extends StatelessWidget {
           SizedBox(
             width: size,
             height: reflection,
+            // La pochette à l'envers (son bas touche le bas de l'autre), qui
+            // s'efface d'elle-même dans le blanc. (Pas un voile blanc posé
+            // dessus : à certains zooms, leurs deux bords lissés laissaient
+            // un trait foncé sur un côté.)
             child: ClipRect(
-              child: Stack(
-                children: [
-                  // La pochette à l'envers : son bas touche le bas de l'autre.
-                  Positioned(
-                    left: 0,
-                    top: 0,
-                    child: Transform.scale(scaleY: -1, child: _Artwork(bytes: bytes, size: size)),
-                  ),
-                  // …qui se perd dans le blanc.
-                  const Positioned.fill(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Color(0x99FFFFFF), Color(0xFFFFFFFF)],
-                          stops: [0, 0.8],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+              child: ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x66000000), Color(0x00000000)],
+                  stops: [0, 0.8],
+                ).createShader,
+                child: OverflowBox(
+                  alignment: Alignment.topCenter,
+                  minHeight: size,
+                  maxHeight: size,
+                  child: Transform.scale(scaleY: -1, child: _Artwork(bytes: bytes, size: size, border: false)),
+                ),
               ),
             ),
           ),
@@ -1799,10 +1795,13 @@ class _VolumeLine extends StatelessWidget {
 }
 
 class _Artwork extends StatelessWidget {
-  const _Artwork({required this.bytes, required this.size});
+  const _Artwork({required this.bytes, required this.size, this.border = true});
 
   final dynamic bytes;
   final double size;
+
+  /// Le liseré sombre du tour (pas sur un reflet).
+  final bool border;
 
   @override
   Widget build(BuildContext context) {
@@ -1823,7 +1822,7 @@ class _Artwork extends StatelessWidget {
       height: size,
       child: DecoratedBox(
         position: DecorationPosition.foreground,
-        decoration: BoxDecoration(border: Border.all(color: const Color(0x33000000))),
+        decoration: BoxDecoration(border: border ? Border.all(color: const Color(0x33000000)) : null),
         child: image,
       ),
     );

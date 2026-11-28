@@ -271,6 +271,33 @@ void main() {
     });
   });
 
+  group('Pochette sur écran monochrome', () {
+    for (final (name, model) in [('mini', const MiniModel() as DeviceModel), ('gen1', const FirstGenModel() as DeviceModel)]) {
+      testWidgets('en lecture ($name)', (tester) async {
+        final player = await _coverPlayer(tester);
+        await _show(tester, DeviceStage(player: player, initial: model));
+        // (La 1re génération n'a pas le Morceau au hasard (couleur) : même rang.)
+        await _key(tester, LogicalKeyboardKey.arrowDown, 4);
+        await _key(tester, LogicalKeyboardKey.enter);
+        player.cover = await tester.runAsync(() async {
+          final rec = ui.PictureRecorder();
+          final c = Canvas(rec);
+          c.drawRect(
+            const Rect.fromLTWH(0, 0, 96, 96),
+            Paint()..shader = ui.Gradient.linear(Offset.zero, const Offset(96, 96), const [Color(0xFFF2C14E), Color(0xFF3A1C71)]),
+          );
+          c.drawCircle(const Offset(48, 44), 24, Paint()..color = const Color(0xFFFFFFFF));
+          c.drawCircle(const Offset(48, 44), 10, Paint()..color = const Color(0xFF111111));
+          final img = await rec.endRecording().toImage(96, 96);
+          return (await img.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
+        });
+        player.notifyListeners();
+        await _decode(tester);
+        await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/${name}_mono_cover.png'));
+      });
+    }
+  });
+
   group('Réglages, Cover Flow, rétroéclairage', () {
     testWidgets('Réglages (Classic)', (tester) async {
       await _show(tester, DeviceStage(player: _player(index: 0), initial: const ClassicModel()));

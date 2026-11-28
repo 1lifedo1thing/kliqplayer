@@ -32,6 +32,10 @@ final windowOnTop = ValueNotifier(Settings.getString('window.top') == 'on');
 /// à gauche, au milieu ou à droite (Réglages › Position, sous Windows).
 final deviceFree = ValueNotifier(Settings.getString('window.free') == 'on');
 
+/// La pochette, en niveaux de gris, sur « En lecture » des écrans
+/// monochromes (Réglages › Pochette).
+final monoCover = ValueNotifier(Settings.getString('screen.monoCover') != 'off');
+
 enum MenuPreview { covers, settings, nowPlaying }
 
 /// Mise en page d'un menu : lignes simples ; scindé (le menu d'un côté,
@@ -804,6 +808,15 @@ class DeviceNav extends ChangeNotifier {
           action: () => player.setRepeat(RepeatMode.values[(player.repeat.index + 1) % RepeatMode.values.length]),
         ),
         MenuEntry(tr('Rétroéclairage'), value: () => backlight == 0 ? tr('Allumé') : '$backlight s', open: _backlightMenu),
+        if (look.mono)
+          MenuEntry(
+            tr('Pochette'),
+            value: () => monoCover.value ? tr('Oui') : tr('Non'),
+            action: () {
+              monoCover.value = !monoCover.value;
+              Settings.setString('screen.monoCover', monoCover.value ? 'on' : 'off');
+            },
+          ),
         MenuEntry(tr('Commandes'), open: _controlsMenu),
         if (Platform.isWindows) MenuEntry(tr('Fenêtre'), open: _windowMenu),
         MenuEntry(tr('Langue'), value: () => Lang.current.nativeName, open: _languageMenu),
