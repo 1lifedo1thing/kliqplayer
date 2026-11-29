@@ -31,13 +31,17 @@ int coverMatchCount(List<double> shares) {
 /// Les albums que retient la teinte n° [color], du plus assorti au moins
 /// assorti. [shares] : pour chaque album, sa part de chaque teinte du
 /// modèle. Elle prend ceux qui passent son seuil, plus ceux dont elle est
-/// la teinte la plus présente (à égalité, la première) : ainsi chaque
-/// pochette sort dans au moins une couleur.
+/// la teinte la plus présente (à égalité, la première), s'ils en ont au
+/// moins [coverMatchLow] : une pochette où aucune teinte ne compte vraiment
+/// (grise, pâle) reste de côté.
 List<int> coverPick(List<List<double>> shares, int color) {
   final order = [for (var i = 0; i < shares.length; i++) i]..sort((a, b) => shares[b][color].compareTo(shares[a][color]));
   final kept = order.take(coverMatchCount([for (final i in order) shares[i][color]])).toSet();
   int best(List<double> s) => s.indexOf(s.reduce(math.max));
-  return [for (final i in order) if (kept.contains(i) || best(shares[i]) == color) i];
+  return [
+    for (final i in order)
+      if (kept.contains(i) || (best(shares[i]) == color && shares[i][color] >= coverMatchLow)) i,
+  ];
 }
 
 /// La pochette [bytes] réduite à 16 × 16 pixels (RGBA) : assez pour juger de
