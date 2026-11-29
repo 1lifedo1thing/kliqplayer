@@ -743,12 +743,12 @@ class _ThirdGenBodyPainter extends CustomPainter {
       const Rect.fromLTWH(264, 73, 40, 452),
       Paint()
         ..shader = ui.Gradient.linear(const Offset(264, 0), const Offset(304, 0), [
-          for (final a in const [0.0, 0.25, 0.3, 0.12, 0.0]) Colors.white.withValues(alpha: dark ? a * 0.8 : a),
+          for (final a in const [0.0, 0.25, 0.3, 0.12, 0.0]) Colors.white.withValues(alpha: dark ? a * 0.35 : a),
         ], const [0, 0.18, 0.38, 0.7, 1]),
     );
     // Sur le noir laqué, le reflet est un blanc gris pâle et net (d'après
     // photo) : c'est le contraste qui fait le brillant.
-    canvas.drawPath(_stripe, Paint()..color = dark ? const Color(0xFFC9CCCF).withValues(alpha: 0.9) : const Color(0xFFF9FBF6));
+    canvas.drawPath(_stripe, Paint()..color = dark ? const Color(0xFFC9CCCF).withValues(alpha: 0.38) : const Color(0xFFF9FBF6));
     // Laque : un voile de lumière très doux en haut à gauche, comme un reflet
     // de la pièce dans le vernis.
     if (dark) {

@@ -754,7 +754,10 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
     }
     if (_geoFrom != null) {
       _morph.step(1, dt);
-      if (_morph.isSettled) {
+      // Le ressort s'approche de 1 pendant près d'une seconde, à coups de
+      // fractions de pixel : chacune refait les photos du tiroir (coque,
+      // mousse, parois), une vingtaine de ms de rendu. Le dernier 0,5 % se saute.
+      if (_morph.isSettled || _morph.value > 0.995) {
         _morph.value = 1;
         _geoFrom = null;
       }
@@ -1345,7 +1348,9 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
     // L'appareil (réduit jusqu'à 55 %) et le tiroir doivent tenir côte à
     // côte avec une petite marge.
     const margin = 14.0;
-    final drawerW = math.max(140.0, math.min((w * 0.5).clamp(230.0, 460.0), w - 2 * margin - device.width * 0.55 + _tuck)) * ds;
+    // La place libre est en pixels réels : réduite à l'échelle du tiroir [ds]
+    // comme le reste, une petite fenêtre le laissait sur une seule colonne.
+    final drawerW = math.max(140.0 * ds, math.min((w * 0.5).clamp(230.0, 460.0) * ds, w - 2 * margin - device.width * 0.55 + _tuck));
     final room = ((w - 2 * margin - drawerW + _tuck) / device.width).clamp(0.55, 1.0);
     final devW = device.width * room;
     final groupLeft = (w - (devW + drawerW - _tuck)) / 2;

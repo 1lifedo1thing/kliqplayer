@@ -39,7 +39,7 @@ extension _Bench on _DeviceStageState {
       final sorted = [...raster]..sort();
       double avg(List<double> v) => v.reduce((a, b) => a + b) / v.length;
       final slowAt = [for (var i = 0; i < build.length; i++) if (build[i] > 16.7 || raster[i] > 16.7) i];
-      final slow = '${slowAt.length} ${[for (final i in slowAt) '@${at[i]}ms:${raster[i].round()}']}';
+      final slow = '${slowAt.length} ${[for (final i in slowAt) '@${at[i]}ms:ui${build[i].round()}/r${raster[i].round()}']}';
       stdout.writeln('[bench] ${name.padRight(14)} ${raster.length.toString().padLeft(4)} img · '
           'raster moy${f(avg(raster))} p90${f(sorted[(sorted.length * 0.9).floor()])} max${f(sorted.last)} · '
           'ui moy${f(avg(build))} max${f(build.reduce(math.max))} · lentes $slow');
