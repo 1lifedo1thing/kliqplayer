@@ -139,11 +139,16 @@ Future<PlayerController> _coverPlayer(WidgetTester tester) async {
   );
 }
 
-/// Laisse les images se décoder (en vrai temps), puis les affiche.
+/// Laisse les images se décoder (en vrai temps), puis les affiche. Attend
+/// qu'il n'y en ait plus en cours (une machine lente, celle des tests sur
+/// GitHub, n'avait pas toujours fini en un temps fixe : un ou quelques
+/// pixels changeaient d'une fois à l'autre).
 Future<void> _decode(WidgetTester tester) async {
-  for (var i = 0; i < 3; i++) {
+  final cache = PaintingBinding.instance.imageCache;
+  for (var i = 0, idle = 0; i < 40 && idle < 3; i++) {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
     await _frames(tester, 10);
+    idle = cache.pendingImageCount == 0 ? idle + 1 : 0;
   }
 }
 
@@ -392,7 +397,7 @@ void main() {
       await _decode(tester);
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/classic_playlist_flow.png'));
       await _key(tester, LogicalKeyboardKey.enter); // retourne
-      await _frames(tester);
+      await _decode(tester);
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/classic_playlist_flow_flipped.png'));
     });
 
@@ -425,6 +430,7 @@ void main() {
       await _key(tester, LogicalKeyboardKey.enter); // Cover Flow
       await _decode(tester);
       await _key(tester, LogicalKeyboardKey.enter); // retourne
+      await _decode(tester); // le dos : liste des morceaux, chargée à part
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/nano4_coverflow_flipped.png'));
     });
 
