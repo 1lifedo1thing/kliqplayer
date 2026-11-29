@@ -371,7 +371,27 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
   double _drawerNudge = 0;
 
   void _freeChanged() {
-    if (mounted) setState(_kick);
+    if (!mounted) return;
+    if (_remember && Platform.isLinux && !_dragsInside) {
+      _limitWindow();
+      _fitLinuxWindow();
+    }
+    setState(_kick);
+  }
+
+  /// Linux : la fenêtre perd (position libre) ou retrouve la place du câble,
+  /// en haut et en bas ; le baladeur garde sa taille.
+  void _fitLinuxWindow() {
+    try {
+      final win = WindowManager.instance.getCurrent();
+      if (win == null) return;
+      final now = win.contentBounds.toRect();
+      final m = _model.margin, room = now.height * 0.25;
+      final h = deviceFree.value
+          ? now.height - math.max(m.top, room) - math.max(m.bottom, room) + m.vertical
+          : 2 * (now.height - m.vertical);
+      win.contentBounds = Rect.fromCenter(center: now.center, width: now.width, height: h).toNative();
+    } catch (_) {}
   }
 
   /// [at] ramené là où l'appareil ([dev], à sa place) garde au moins un
@@ -1322,7 +1342,10 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
   void _limitWindow() {
     if (!_remember || !Platform.isLinux || _dragsInside) return;
     try {
-      WindowManager.instance.getCurrent()?.minimumSize = (_model.windowSize * 0.5).toNative();
+      final min = _model.windowSize * 0.5;
+      // (Position libre : sans la place du câble, qui fait la moitié de la hauteur.)
+      WindowManager.instance.getCurrent()?.minimumSize =
+          (deviceFree.value ? Size(min.width, min.height / 2 + _model.margin.vertical) : min).toNative();
     } catch (_) {}
   }
 
@@ -1332,8 +1355,13 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
   /// Sous Linux, un peu plus, et des deux côtés (voir [_devicePadding] ; sa
   /// fenêtre de départ grandit d'autant, voir main.dart) : le câble s'y
   /// arrêtait trop court.
-  double _cableRoom(double h) =>
-      _full != null ? math.min(h * 0.2, 110) : h * (_remember && Platform.isLinux ? 0.25 : 0.2);
+  /// Linux, position libre : aucune, la fenêtre se resserre sur le baladeur
+  /// (Hyprland ignore la découpe des clics : seul le cadre de la fenêtre compte).
+  double _cableRoom(double h) => _full != null
+      ? math.min(h * 0.2, 110)
+      : _remember && Platform.isLinux
+          ? (deviceFree.value ? 0 : h * 0.25)
+          : h * 0.2;
 
   /// Taille des poignées (tiroir, déplacement) : elles suivent l'appareil quand
   /// il rapetisse à l'écran, sans descendre sous la moitié de leur taille

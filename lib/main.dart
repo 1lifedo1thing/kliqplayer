@@ -26,6 +26,7 @@ Future<void> main() async {
   _cleanOldSettings(); // avant de lire le modèle choisi (taille de la fenêtre)
   // Fenêtre sans décor ni fond : le baladeur flotte seul sur le bureau.
   final window = _window;
+  Size? asked; // taille demandée au départ (Linux, macOS)
   if (window != null) {
     window
       ..titleBarStyle = TitleBarStyle.hidden
@@ -45,7 +46,10 @@ Future<void> main() async {
       // Linux : la place du câble est gardée en haut et en bas (25 % de la
       // hauteur chaque fois, au lieu de 20 % d'un seul côté) ; la fenêtre
       // grandit d'autant pour que le baladeur garde sa taille.
-      final size = fitWindowSize(Platform.isLinux ? Size(wanted.width, wanted.height * 0.8 / 0.5) : wanted, work);
+      // (Position libre : pas de place pour le câble, la fenêtre s'arrête au baladeur.)
+      final free = Settings.getString('window.free') == 'on';
+      final size = asked = fitWindowSize(
+          Platform.isLinux ? Size(wanted.width, wanted.height * 0.8 / (free ? 1 : 0.5)) : wanted, work);
       if (Platform.isLinux && work != null) {
         // Taille et place d'un coup, au milieu de la zone de travail : centrer
         // après coup se ferait avec l'ancienne taille, et le bas du baladeur
@@ -61,13 +65,22 @@ Future<void> main() async {
     // Linux : le gestionnaire place (X11) et parfois agrandit (sway) la
     // fenêtre à sa guise, une fois qu'elle s'affiche (à la première image).
     // Si elle dépasse alors de l'écran, on la ramène dedans, au milieu.
+    // Et nativeapi, fenêtre flottante (pas en tuile), l'agrandit de la marge de son
+    // ombre (132 px de chaque côté) : on lui redemande la taille voulue.
     final work = Platform.isLinux ? primaryWorkArea() : null;
     if (work != null) {
       Future<void>.delayed(const Duration(milliseconds: 1500), () {
         try {
-          final now = window.contentBounds.toRect();
-          if (now.bottom > work.bottom || now.top < work.top || now.height > work.height || now.width > work.width) {
-            final size = fitWindowSize(now.size, work);
+          // La taille de la vue Flutter, pas celle de nativeapi : fenêtre flottante, il y
+          // compte la marge (invisible) qu'il garde tout autour pour son ombre.
+          final view = WidgetsBinding.instance.platformDispatcher.views.first;
+          final now = Rect.fromCenter(
+              center: window.contentBounds.toRect().center,
+              width: view.physicalSize.width / view.devicePixelRatio,
+              height: view.physicalSize.height / view.devicePixelRatio);
+          final size = fitWindowSize(asked ?? now.size, work);
+          final grown = (now.width - size.width).abs() > 2 || (now.height - size.height).abs() > 2;
+          if (grown || now.bottom > work.bottom || now.top < work.top) {
             window.contentBounds = Rect.fromCenter(center: work.center, width: size.width, height: size.height).toNative();
           }
         } catch (_) {}

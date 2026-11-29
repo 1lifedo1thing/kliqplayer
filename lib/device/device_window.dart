@@ -331,6 +331,10 @@ mixin _ManagedWindow on State<DeviceStage> {
 
   late final Window? _full = _remember && Platform.isWindows ? _currentWindow() : null;
 
+  /// Linux : la fenêtre garde sa taille, mais seuls le baladeur et ses
+  /// poignées prennent les clics ; à côté (place du câble), ils passent dessous.
+  late final Window? _linux = _remember && Platform.isLinux ? _currentWindow() : null;
+
   // On tient le baladeur pour le déplacer dans la fenêtre, qui ne bouge pas.
   // Lâché :
   // - dans la fenêtre, il glisse jusqu'à la place qu'il avait ;
@@ -582,8 +586,7 @@ mixin _ManagedWindow on State<DeviceStage> {
   /// [growing] : on le redimensionne ; la découpe prend de l'avance tout
   /// autour, l'image suivante (plus grande) ne doit pas être rognée.
   void _shapeWindow(double w, double h, Rect dev, {required bool whole, bool moving = false, bool growing = false}) {
-    final win = _full;
-    if (win == null) return;
+    if (_full == null && _linux == null) return;
     final size = Size(w, h);
     final all = Offset.zero & size;
     final hidden = _hiddenUntil;
@@ -621,9 +624,10 @@ mixin _ManagedWindow on State<DeviceStage> {
     _applyShape(
       outlineOf([
         for (final d in spots) ...[
-          // Les poignées sortent de 60 de chaque côté ; l'ombre tombe dessous.
-          Rect.fromLTRB(d.left - 84, d.top - 34, d.right + 84, d.bottom + 90).intersect(all),
-          _cableZone(d, h).intersect(all),
+          // Les poignées sortent de 60 de chaque côté ; l'ombre tombe dessous
+          // (Linux : seuls les clics sont découpés, ombre et câble restent dessinés).
+          Rect.fromLTRB(d.left - 84, d.top - 34, d.right + 84, d.bottom + (_full != null ? 90 : 4)).intersect(all),
+          if (_full != null) _cableZone(d, h).intersect(all),
         ],
       ]),
       size,
@@ -644,7 +648,7 @@ mixin _ManagedWindow on State<DeviceStage> {
   /// Applique le contour [points] à la fenêtre (de taille [size]), s'il a
   /// changé.
   void _applyShape(List<Offset> points, Size size) {
-    final win = _full;
+    final win = _full ?? _linux;
     if (win == null) return;
     final rounded = [for (final p in points) Offset(p.dx.roundToDouble(), p.dy.roundToDouble())];
     if (rounded.length < 3 || (_shapeFor == size && listEquals(_shape, rounded))) return;
@@ -654,7 +658,7 @@ mixin _ManagedWindow on State<DeviceStage> {
       for (final p in rounded) {
         shape.addPoint(Point(x: p.dx, y: p.dy));
       }
-      if (win.setShape(shape)) {
+      if (_full != null ? win.setShape(shape) : win.setInputShape(shape)) {
         _shape = rounded;
         _shapeFor = size;
       }
