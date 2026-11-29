@@ -80,6 +80,8 @@ class _DeviceBodyState extends State<DeviceBody> {
     if (e is KeyDownEvent) _nav.touch();
     // Touches › Autres attend une touche : elle est pour lui.
     if (e is KeyDownEvent && _nav.captureKey(e.logicalKey)) return KeyEventResult.handled;
+    // Recherche : le clavier tape (les lettres de Réglages › Touches comprises).
+    if (_nav.searchKey(e)) return KeyEventResult.handled;
     // ← → se comportent comme les côtés de la molette : appui bref pour
     // changer de morceau, appui long pour avancer / reculer.
     final side = switch (e.logicalKey) {

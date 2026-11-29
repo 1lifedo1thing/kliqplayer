@@ -206,6 +206,20 @@ void main() {
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/classic_search.png'));
     });
 
+    testWidgets('recherche au clavier : même écran qu\'à la molette', (tester) async {
+      await _show(tester, DeviceStage(player: _player(index: 0), initial: model));
+      await _key(tester, LogicalKeyboardKey.enter); // Musique
+      await _key(tester, LogicalKeyboardKey.arrowDown, 9); // tout en bas
+      await _key(tester, LogicalKeyboardKey.enter); // Recherche
+      await _key(tester, LogicalKeyboardKey.keyE);
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/classic_search.png'));
+      // K (monter en H J K L) tape aussi : elle ne remonte pas dans la liste.
+      await _key(tester, LogicalKeyboardKey.keyK);
+      await _key(tester, LogicalKeyboardKey.backspace, 2);
+      await _key(tester, LogicalKeyboardKey.keyE);
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/classic_search.png'));
+    });
+
     testWidgets('en lecture : étoiles, puis aléatoire', (tester) async {
       await _show(tester, DeviceStage(player: _player(index: 5, position: const Duration(minutes: 1, seconds: 23)), initial: model));
       await _key(tester, LogicalKeyboardKey.arrowDown, 3);

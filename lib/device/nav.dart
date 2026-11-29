@@ -587,6 +587,49 @@ class DeviceNav extends ChangeNotifier {
     }
   }
 
+  /// Recherche au clavier, plus simple que la réglette : lettres, chiffres
+  /// et espace s'ajoutent, Retour arrière efface (recherche vide : revient),
+  /// Entrée ouvre les morceaux trouvés, Échap revient. Vrai si la touche
+  /// est prise ; les flèches restent à la molette.
+  bool searchKey(KeyEvent e) {
+    final p = page;
+    if (p is! SearchPage || e is KeyUpEvent) return false;
+    final k = e.logicalKey;
+    if (k == LogicalKeyboardKey.escape) {
+      if (e is KeyDownEvent) menu();
+      return true;
+    }
+    // Entrée : la recherche tapée, ses morceaux ; rien encore, c'est le
+    // bouton central (la lettre de la réglette).
+    if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter) {
+      if (p.query.isEmpty) return false;
+      if (e is KeyDownEvent && p.results.isNotEmpty) _push(_tracks(p.query.trim(), p.results));
+      return true;
+    }
+    if (k == LogicalKeyboardKey.backspace) {
+      if (p.query.isEmpty) return false; // Retour arrière : MENU, comme ailleurs
+      p.query = p.query.substring(0, p.query.length - 1);
+    } else {
+      final c = e.character;
+      if (c == null || c.runes.length != 1) return false;
+      if (c == ' ') {
+        if (p.query.isEmpty || p.query.endsWith(' ')) return true;
+        p.query += ' ';
+      } else if (RegExp(r'^[\p{L}\p{N}]$', unicode: true).hasMatch(c)) {
+        if (p.query.length >= 24) return true;
+        p.query += c.toUpperCase();
+        // La réglette glisse jusqu'à la lettre tapée.
+        final at = SearchPage.letters.indexOf(c.toUpperCase());
+        if (at >= 0) p.cell = at;
+      } else {
+        return false;
+      }
+    }
+    p.results = _search(p.query);
+    notifyListeners();
+    return true;
+  }
+
   /// Les morceaux dont le titre, l'artiste ou l'album contient [query].
   List<Track> _search(String query) {
     final q = query.trim().toLowerCase();
