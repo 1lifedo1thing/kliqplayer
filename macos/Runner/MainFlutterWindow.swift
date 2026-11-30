@@ -13,6 +13,7 @@ class MainFlutterWindow: NSWindow {
     // macOS calcule l'ombre une fois sur les pixels opaques d'une image
     // ancienne : elle laissait un contour sombre décalé autour de l'iPod.
     self.hasShadow = false
+    self.styleMask = self.styleMask // sans barre de titre (voir styleMask plus bas)
     self.contentViewController = flutterViewController
     self.setFrame(windowFrame, display: true)
 
@@ -20,6 +21,17 @@ class MainFlutterWindow: NSWindow {
 
     super.awakeFromNib()
   }
+
+  // Une fenêtre à barre de titre, même transparente, garde un liseré clair en
+  // haut : on retire la barre à chaque changement (nativeapi la remet).
+  override var styleMask: NSWindow.StyleMask {
+    get { super.styleMask }
+    set { super.styleMask = newValue.subtracting(.titled) }
+  }
+
+  // Sans barre de titre, macOS refuse sinon le clavier à la fenêtre.
+  override var canBecomeKey: Bool { true }
+  override var canBecomeMain: Bool { true }
 
   // macOS ramène d'office une fenêtre dans l'écran (sous la barre des menus) :
   // on veut pouvoir laisser l'iPod à moitié sorti du bord.

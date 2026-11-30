@@ -25,7 +25,7 @@ sealed class DevicePage {
 /// Ce que montre la moitié « image » d'un menu scindé (Classic, nano 3G
 /// et 4G) quand la ligne est sélectionnée.
 /// La fenêtre reste par-dessus les autres (Réglages › Premier plan, sous
-/// Windows) ; la scène l'applique.
+/// Windows et macOS) ; la scène (Windows) ou main.dart (macOS) l'applique.
 final windowOnTop = ValueNotifier(Settings.getString('window.top') == 'on');
 
 /// macOS : la fenêtre reste à l'écran quand on change de bureau (Réglages ›
@@ -886,17 +886,17 @@ class DeviceNav extends ChangeNotifier {
               Settings.setString('window.spaces', windowAllSpaces.value ? 'on' : 'off');
             },
           ),
+        // Rien ne réserve de place au baladeur : on peut le garder par-dessus
+        // les autres fenêtres.
+        MenuEntry(
+          tr('Premier plan'),
+          value: () => windowOnTop.value ? tr('Oui') : tr('Non'),
+          action: () {
+            windowOnTop.value = !windowOnTop.value;
+            Settings.setString('window.top', windowOnTop.value ? 'on' : 'off');
+          },
+        ),
         if (Platform.isWindows) ...[
-          // Sous Windows, rien ne réserve de place au baladeur : on peut le garder
-          // par-dessus les autres fenêtres.
-          MenuEntry(
-            tr('Premier plan'),
-            value: () => windowOnTop.value ? tr('Oui') : tr('Non'),
-            action: () {
-              windowOnTop.value = !windowOnTop.value;
-              Settings.setString('window.top', windowOnTop.value ? 'on' : 'off');
-            },
-          ),
           // Et le poser où l'on veut, plutôt qu'au milieu.
           MenuEntry(
             tr('Position'),

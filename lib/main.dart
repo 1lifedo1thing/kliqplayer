@@ -17,7 +17,7 @@ import 'sources/spotify/librespot.dart';
 import 'sources/spotify/official_app.dart';
 import 'sources/spotify/spotify_source.dart';
 import 'device/device.dart';
-import 'device/nav.dart' show windowAllSpaces;
+import 'device/nav.dart' show windowAllSpaces, windowOnTop;
 import 'device/screen.dart';
 
 Future<void> main() async {
@@ -64,14 +64,17 @@ Future<void> main() async {
       ..show()
       ..focus();
     if (Platform.isMacOS) {
-      void spaces() {
+      void apply() {
         try {
-          window.isVisibleOnAllWorkspaces = windowAllSpaces.value;
+          window
+            ..isVisibleOnAllWorkspaces = windowAllSpaces.value
+            ..isAlwaysOnTop = windowOnTop.value;
         } catch (_) {}
       }
 
-      spaces();
-      windowAllSpaces.addListener(spaces);
+      apply();
+      windowAllSpaces.addListener(apply);
+      windowOnTop.addListener(apply);
     }
     // Linux : le gestionnaire place (X11) et parfois agrandit (sway) la
     // fenêtre à sa guise, une fois qu'elle s'affiche (à la première image).
