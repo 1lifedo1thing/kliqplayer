@@ -6,6 +6,7 @@ import 'package:clock/clock.dart';
 import 'package:flutter/material.dart' hide RepeatMode;
 
 import '../core/player.dart';
+import '../core/settings.dart';
 import 'finish.dart';
 import 'look.dart';
 import 'model.dart';
@@ -1487,8 +1488,16 @@ class _AlbumStripState extends State<_AlbumStrip> {
   static const _speed = 12.0; // pixels par seconde
   static const _gap = 2.0;
 
-  final DateTime _start = clock.now();
+  // Communs à toutes les bandes : d'une page à l'autre, elle continue de
+  // défiler là où elle en était, au lieu de repartir ailleurs.
+  static DateTime? _shared;
+  // (Captures de référence : chaque bande part de zéro.)
+  late final DateTime _start = JsonStore.inTest ? clock.now() : (_shared ??= clock.now());
   Timer? _timer;
+
+  /// Les albums dans un ordre tiré au hasard (refait si la bibliothèque
+  /// change) : la bande ne repart pas toujours des mêmes pochettes.
+  static List<int> _order = const [];
 
   @override
   void initState() {
@@ -1522,6 +1531,7 @@ class _AlbumStripState extends State<_AlbumStrip> {
   Widget build(BuildContext context) {
     final player = widget.player;
     final count = player.albums.length;
+    if (_order.length != count) _order = [for (var i = 0; i < count; i++) i]..shuffle(JsonStore.inTest ? math.Random(1) : null); // (captures de référence : toujours le même)
     return LayoutBuilder(builder: (context, box) {
       final side = box.maxHeight - _stripFade;
       final step = side + _gap;
@@ -1553,7 +1563,7 @@ class _AlbumStripState extends State<_AlbumStrip> {
                       Positioned(
                         left: (first + k) * step - shift,
                         top: 0,
-                        child: _Artwork(bytes: count == 0 ? null : player.albumCover((first + k) % count), size: side),
+                        child: _Artwork(bytes: count == 0 ? null : player.albumCover(_order[(first + k) % count]), size: side),
                       ),
                     // Et une ombre sur le haut des pochettes : elles passent sous le menu.
                     const Positioned(

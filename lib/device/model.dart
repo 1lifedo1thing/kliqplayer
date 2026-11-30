@@ -1,7 +1,18 @@
 import 'package:flutter/widgets.dart';
 
+import '../core/settings.dart';
 import 'look.dart';
 import 'wheel.dart';
+
+/// D'où sort le câble (Réglages › Câble) : du côté de la vraie prise du
+/// modèle, ou toujours en haut, ou toujours en bas.
+enum CableSide { design, top, bottom }
+
+final cableSide = ValueNotifier(CableSide.values.asNameMap()[Settings.getString('device.cable')] ?? CableSide.design);
+
+/// Le côté où le câble est branché en ce moment : il ne suit [cableSide]
+/// qu'une fois la prise débranchée (la scène s'en charge).
+CableSide cableShown = cableSide.value;
 
 /// Un modèle de baladeur : ses dimensions, sa matière et son écran. La
 /// navigation, la molette et les sons sont communs à tous les modèles.
@@ -37,9 +48,16 @@ abstract class DeviceModel {
   double get screenCornerRadius => 2;
 
   /// Position de la prise casque (abscisse), sur la tranche du haut ou,
-  /// si [jackOnTop] est faux, sur celle du bas.
+  /// si [designJackOnTop] est faux, sur celle du bas (celle du vrai).
   double get jackX;
-  bool get jackOnTop => true;
+  bool get designJackOnTop => true;
+
+  /// Le côté où le câble se branche : celui du vrai, sauf réglage contraire.
+  bool get jackOnTop => switch (cableShown) {
+        CableSide.top => true,
+        CableSide.bottom => false,
+        CableSide.design => designJackOnTop,
+      };
 
   /// Teinte à laquelle assortir les pochettes (Couleur au hasard, nano 4G
   /// et 5G) ; null : pas de Couleur au hasard sur ce modèle.

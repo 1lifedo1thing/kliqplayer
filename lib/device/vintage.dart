@@ -446,7 +446,7 @@ class Nano1Model extends DeviceModel {
   double get jackX => 46;
 
   @override
-  bool get jackOnTop => false;
+  bool get designJackOnTop => false;
 
   /// En haut à droite.
   @override

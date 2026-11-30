@@ -370,6 +370,25 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
   /// retourne, tiroir rentré).
   double _drawerNudge = 0;
 
+  /// Le câble change de côté : seule la marge autour de l'appareil change (pas
+  /// la fenêtre : sous Linux, la place du câble est gardée des deux côtés).
+  /// On le débranche, puis on le rebranche de l'autre côté (pendant un
+  /// changement d'appareil, le nouveau sera branché du bon côté).
+  void _cableChanged() {
+    if (!mounted || _phase != _Swap.none) return;
+    final before = cableShown, wasTop = _model.jackOnTop;
+    cableShown = cableSide.value;
+    if (_model.jackOnTop == wasTop) return; // même côté pour ce modèle : rien ne bouge
+    cableShown = before; // débranché d'abord, de son côté actuel
+    _cableSwap = true;
+    _startUnplugging();
+  }
+
+  /// Le câble change de côté (pas d'appareil) : débranché, il revient de
+  /// l'autre côté, sans vol ni écran éteint (l'appareil reste vivant, pas
+  /// en photo : son écran continue de bouger).
+  bool _cableSwap = false;
+
   void _freeChanged() {
     if (!mounted) return;
     if (_remember && Platform.isLinux && !_dragsInside) {
@@ -656,6 +675,7 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
     WidgetsBinding.instance.addPostFrameCallback((_) => _limitWindow());
     _takeFullWindow();
     deviceFree.addListener(_freeChanged);
+    cableSide.addListener(_cableChanged);
     _nav.addListener(_lockChanged);
     _focusWatch; // (créé maintenant : il n'écoute qu'une fois construit)
     // (En position libre, il arrive tout de suite là où on l'avait laissé.)
@@ -694,6 +714,7 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
   void dispose() {
     deviceLanded.removeListener(_landed);
     deviceFree.removeListener(_freeChanged);
+    cableSide.removeListener(_cableChanged);
     _nav.removeListener(_lockChanged);
     _focusWatch.dispose();
     _lit.dispose();
@@ -898,7 +919,12 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
               ..damping = 1;
           }
         } else if (_plugOffscreen() || _plug.value > JackGeometry.away * 0.95) {
-          _beginFlight(stowing: true);
+          if (_cableSwap) {
+            setState(() => cableShown = cableSide.value);
+            _startPlugging();
+          } else {
+            _beginFlight(stowing: true);
+          }
         }
       case _Swap.stowing:
         _fly.step(1, dt);
@@ -916,6 +942,7 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
         if (_plugClicked && _plug.isSettled) {
           _plug.value = 0;
           _phase = _Swap.none;
+          _cableSwap = false;
           // Branché : l'écran s'allumera une fois le tiroir rentré (pendant
           // qu'il rentre, l'appareil n'est qu'une photo, qui figerait
           // l'écran à moitié allumé).
@@ -965,6 +992,7 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
 
   void _landStowed() {
     final incoming = _incoming!;
+    cableShown = cableSide.value; // (réglage changé pendant l'échange)
     _revealing = true;
     _revealSlot(incoming.family).whenComplete(() => _revealing = false);
     _choose(incoming);
@@ -1133,7 +1161,7 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
     // Pendant l'échange (écran éteint, la prise à part), l'appareil n'est
     // qu'une photo : débranché, en vol, rebranché. Impeller repeindrait
     // sinon à chaque image tout l'appareil, ombres floues comprises.
-    final flying = _phase != _Swap.none && _phase != _Swap.poweringOff;
+    final flying = _phase != _Swap.none && _phase != _Swap.poweringOff && !_cableSwap;
     final moving = _dragging || !_open.isSettled;
     _deviceSnap.allowSnapshotting = (moving && _phase == _Swap.none || flying) && !_hideDevice;
   }

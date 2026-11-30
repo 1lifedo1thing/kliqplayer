@@ -147,7 +147,7 @@ class Nano2Model extends DeviceModel {
   double get jackX => 227;
 
   @override
-  bool get jackOnTop => false;
+  bool get designJackOnTop => false;
 
   @override
   Offset get wheelCenter => const Offset(133.5, 400);
@@ -241,7 +241,7 @@ class Nano4Model extends DeviceModel {
   double get jackX => 214;
 
   @override
-  bool get jackOnTop => false;
+  bool get designJackOnTop => false;
 
   @override
   Offset get wheelCenter => const Offset(129, 449);
@@ -338,7 +338,7 @@ class Nano5Model extends DeviceModel {
   double get jackX => 214;
 
   @override
-  bool get jackOnTop => false;
+  bool get designJackOnTop => false;
 
   @override
   Offset get wheelCenter => const Offset(129, 470);

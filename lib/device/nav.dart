@@ -17,6 +17,7 @@ import '../core/version.dart';
 import '../physics.dart';
 import 'click.dart';
 import 'look.dart';
+import 'model.dart' show CableSide, cableSide;
 
 sealed class DevicePage {
   String get title;
@@ -877,6 +878,11 @@ class DeviceNav extends ChangeNotifier {
               Settings.setString('screen.monoCover', monoCover.value ? 'on' : 'off');
             },
           ),
+        MenuEntry(
+          tr('Câble'),
+          value: () => _cableLabel(cableSide.value),
+          open: _cableMenu,
+        ),
         MenuEntry(tr('Commandes'), open: _controlsMenu),
         if (Platform.isWindows || Platform.isMacOS) MenuEntry(tr('Fenêtre'), open: _windowMenu),
         MenuEntry(tr('Langue'), value: () => Lang.current.nativeName, open: _languageMenu),
@@ -1114,6 +1120,26 @@ class DeviceNav extends ChangeNotifier {
       ..top = math.max(0, at - rowsOf(page) + 1);
     page.selSpring.value = at.toDouble();
     page.topSpring.value = page.top.toDouble();
+  }
+
+  static String _cableLabel(CableSide side) => switch (side) {
+        CableSide.design => tr('D\'origine'),
+        CableSide.top => tr('En haut'),
+        CableSide.bottom => tr('En bas'),
+      };
+
+  /// Réglages › Câble : de quel côté il se branche.
+  MenuPage _cableMenu() {
+    final page = MenuPage(tr('Câble'), live: true, () => [
+          for (final side in CableSide.values)
+            MenuEntry(_cableLabel(side), checked: () => side == cableSide.value, action: () {
+              cableSide.value = side;
+              Settings.setString('device.cable', side.name);
+              menu(); // choisi : on revient aux Réglages
+            }),
+        ]);
+    _focus(page, cableSide.value.index);
+    return page;
   }
 
   MenuPage _backlightMenu() {
