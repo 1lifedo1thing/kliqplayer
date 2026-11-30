@@ -2,7 +2,7 @@ name: lecteur
 description: "Lecteur de musique local pour Linux, en forme d'iPod à molette."
 publish_to: 'none'
 
-version: 1.6.8+40
+version: 1.6.9+41
 
 environment:
   sdk: ^3.13.7

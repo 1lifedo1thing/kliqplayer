@@ -28,6 +28,10 @@ sealed class DevicePage {
 /// Windows) ; la scène l'applique.
 final windowOnTop = ValueNotifier(Settings.getString('window.top') == 'on');
 
+/// macOS : la fenêtre reste à l'écran quand on change de bureau (Réglages ›
+/// Tous les bureaux) ; main.dart l'applique.
+final windowAllSpaces = ValueNotifier(Settings.getString('window.spaces') == 'on');
+
 /// Le baladeur reste là où on le lâche à l'écran, au lieu de revenir à sa place
 /// à gauche, au milieu ou à droite (Réglages › Position, sous Windows).
 final deviceFree = ValueNotifier(Settings.getString('window.free') == 'on');
@@ -861,7 +865,7 @@ class DeviceNav extends ChangeNotifier {
             },
           ),
         MenuEntry(tr('Commandes'), open: _controlsMenu),
-        if (Platform.isWindows) MenuEntry(tr('Fenêtre'), open: _windowMenu),
+        if (Platform.isWindows || Platform.isMacOS) MenuEntry(tr('Fenêtre'), open: _windowMenu),
         MenuEntry(tr('Langue'), value: () => Lang.current.nativeName, open: _languageMenu),
       ]);
 
@@ -871,27 +875,38 @@ class DeviceNav extends ChangeNotifier {
         MenuEntry(tr('Touches'), value: () => keys.label, open: _keysMenu),
       ]);
 
-  /// Réglages › Fenêtre (Windows).
+  /// Réglages › Fenêtre (Windows, macOS).
   MenuPage _windowMenu() => MenuPage(tr('Fenêtre'), live: true, () => [
-        // Sous Windows, rien ne réserve de place au baladeur : on peut le garder
-        // par-dessus les autres fenêtres.
-        MenuEntry(
-          tr('Premier plan'),
-          value: () => windowOnTop.value ? tr('Oui') : tr('Non'),
-          action: () {
-            windowOnTop.value = !windowOnTop.value;
-            Settings.setString('window.top', windowOnTop.value ? 'on' : 'off');
-          },
-        ),
-        // Et le poser où l'on veut, plutôt qu'au milieu.
-        MenuEntry(
-          tr('Position'),
-          value: () => deviceFree.value ? tr('Libre') : tr('Fixe'),
-          action: () {
-            deviceFree.value = !deviceFree.value;
-            Settings.setString('window.free', deviceFree.value ? 'on' : 'off');
-          },
-        ),
+        if (Platform.isMacOS)
+          MenuEntry(
+            tr('Tous les bureaux'),
+            value: () => windowAllSpaces.value ? tr('Oui') : tr('Non'),
+            action: () {
+              windowAllSpaces.value = !windowAllSpaces.value;
+              Settings.setString('window.spaces', windowAllSpaces.value ? 'on' : 'off');
+            },
+          ),
+        if (Platform.isWindows) ...[
+          // Sous Windows, rien ne réserve de place au baladeur : on peut le garder
+          // par-dessus les autres fenêtres.
+          MenuEntry(
+            tr('Premier plan'),
+            value: () => windowOnTop.value ? tr('Oui') : tr('Non'),
+            action: () {
+              windowOnTop.value = !windowOnTop.value;
+              Settings.setString('window.top', windowOnTop.value ? 'on' : 'off');
+            },
+          ),
+          // Et le poser où l'on veut, plutôt qu'au milieu.
+          MenuEntry(
+            tr('Position'),
+            value: () => deviceFree.value ? tr('Libre') : tr('Fixe'),
+            action: () {
+              deviceFree.value = !deviceFree.value;
+              Settings.setString('window.free', deviceFree.value ? 'on' : 'off');
+            },
+          ),
+        ],
       ]);
 
   /// Réglages › Clic : l'allumer ou l'éteindre, et sa tonalité.

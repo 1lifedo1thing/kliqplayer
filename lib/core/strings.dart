@@ -68,6 +68,7 @@ const _strings = <String, List<String>>{
   'Oui': ['On', 'Sí', 'Ein'],
   'Commandes': ['Controls', 'Controles', 'Steuerung'],
   'Fenêtre': ['Window', 'Ventana', 'Fenster'],
+  'Tous les bureaux': ['All Desktops', 'Todos los escritorios', 'Alle Schreibtische'],
   'Premier plan': ['Always on Top', 'Siempre visible', 'Im Vordergrund'],
   'Mise à jour': ['Update', 'Actualización', 'Update'],
   'Décompression…': ['Unpacking…', 'Descomprimiendo…', 'Entpacken…'],
