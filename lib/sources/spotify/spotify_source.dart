@@ -231,11 +231,27 @@ class SpotifyAccount extends RemoteAccount {
   /// L'appli Spotify de ce PC parmi [list] : elle porte le nom de
   /// l'ordinateur. (Ou le lecteur intégré, s'il est choisi.)
   SpotifyDevice? _thisPc(List<SpotifyDevice> list) {
-    final name = librespot != null ? Librespot.deviceName : Platform.localHostname;
+    final names = librespot != null ? [Librespot.deviceName] : _hostNames;
     for (final d in list) {
-      if (sameDevice(d.name, name)) return d;
+      if (names.any((n) => sameDevice(d.name, n))) return d;
     }
     return null;
+  }
+
+  /// Les noms de cet ordinateur. Sous macOS, Spotify prend le nom choisi
+  /// dans Réglages > Partage, qui peut n'avoir rien à voir avec le nom
+  /// réseau (donné par la box, par exemple).
+  static final List<String> _hostNames = [
+    Platform.localHostname,
+    if (Platform.isMacOS) _computerName(),
+  ];
+
+  static String _computerName() {
+    try {
+      return (Process.runSync('scutil', ['--get', 'ComputerName']).stdout as String).trim();
+    } catch (_) {
+      return '';
+    }
   }
 
   /// [device] (le nom que montre Spotify) est l'ordinateur [host] (son nom
