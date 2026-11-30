@@ -67,6 +67,24 @@ void main() {
     expect(nav.page.title, 'Lecteur', reason: 'plus de retour vers l\'accueil');
   });
 
+  test('au lancement, une musique joue déjà : En lecture s\'ouvre, mais pas si on a bougé', () {
+    final player = _player();
+    final nav = DeviceNav(player, look: const ClassicLook());
+    player.notifyListeners(); // (rien ne joue)
+    expect(nav.page.title, 'Lecteur');
+    player.playing = true;
+    player.notifyListeners();
+    expect(nav.page, isA<NowPlayingPage>());
+
+    final other = _player();
+    final moved = DeviceNav(other, look: const ClassicLook());
+    _open(moved, 'Musique');
+    other
+      ..playing = true
+      ..notifyListeners();
+    expect(moved.page.title, 'Musique');
+  });
+
   test('une ligne disparaît d\'un menu : la sélection y reste', () {
     final player = _player()..notice = 'Erreur';
     final nav = DeviceNav(player, look: const ClassicLook());

@@ -339,6 +339,7 @@ class DeviceNav extends ChangeNotifier {
   /// montraient l'ancienne (albums, morceaux, Cover Flow) se referment. On
   /// reste sur En lecture si on y était.
   void _onPlayer() {
+    _openIfPlaying();
     if (player.libraryVersion == _libraryVersion) return;
     _libraryVersion = player.libraryVersion;
     final at = stack.indexWhere((p) => p is CoverFlowPage || p is SearchPage || (p is MenuPage && p.music));
@@ -349,6 +350,18 @@ class DeviceNav extends ChangeNotifier {
     leaving = null;
     notifyListeners();
   }
+
+  /// Au lancement, une musique joue déjà (Spotify, sur le téléphone…) : on
+  /// ouvre En lecture, si on est encore sur le menu principal.
+  void _openIfPlaying() {
+    if (_checkedPlaying || !player.playing || player.current == null) return;
+    _checkedPlaying = true;
+    if (clock.now().difference(_created) > const Duration(seconds: 20)) return;
+    if (stack case [MenuPage(welcome: false)]) _push(NowPlayingPage());
+  }
+
+  final DateTime _created = clock.now();
+  bool _checkedPlaying = false;
 
   final PlayerController player;
 
