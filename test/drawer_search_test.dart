@@ -131,6 +131,8 @@ void main() {
     await reach(find.text('Album 2015'));
     expect(find.text('Album 2014', skipOffstage: false), findsNothing, reason: 'dix seulement');
     await reach(find.text('Afficher plus'));
+    await tester.drag(list, const Offset(0, -150)); // (entièrement en vue, pas coupé au bord)
+    await tester.pump();
     await tester.tap(find.text('Afficher plus'));
     await tester.pump();
     await reach(find.text('Album 2005'));

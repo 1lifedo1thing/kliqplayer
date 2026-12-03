@@ -456,19 +456,26 @@ class _DrawerSearchState extends State<DrawerSearch> {
                 children: [
                   _cover(item, kind, 112),
                   const SizedBox(height: 10),
-                  Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis,
-                      style: _text.copyWith(fontSize: 22, fontWeight: FontWeight.w700)),
-                  Text(kind == SearchKind.artist ? tr('Artiste') : item.artist,
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: _text.copyWith(color: _grey)),
-                  const SizedBox(height: 10),
+                  // Le nom, et à sa droite le « + » (album) et la lecture.
                   Row(
                     children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                                style: _text.copyWith(fontSize: 22, fontWeight: FontWeight.w700)),
+                            Text(kind == SearchKind.artist ? tr('Artiste') : item.artist,
+                                maxLines: 1, overflow: TextOverflow.ellipsis, style: _text.copyWith(color: _grey)),
+                          ],
+                        ),
+                      ),
+                      ?_saveButton(item, kind),
+                      const SizedBox(width: 6),
                       _PlayButton(onTap: () {
                         RecentSearches.add(_input.text);
                         widget.playUri(item.id);
                       }),
-                      const SizedBox(width: 14),
-                      ?_saveButton(item, kind),
                     ],
                   ),
                 ],

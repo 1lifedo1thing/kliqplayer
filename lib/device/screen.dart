@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../core/player.dart';
-import '../core/strings.dart';
 import '../physics.dart';
 import 'click.dart';
 import 'coverflow.dart';
@@ -120,12 +119,6 @@ class _DeviceScreenState extends State<DeviceScreen> with SingleTickerProviderSt
         p.selSpring.step(p.selected.toDouble(), dt);
         p.topSpring.step(p.top.toDouble(), dt);
         busy |= !p.selSpring.isSettled || !p.topSpring.isSettled;
-      }
-    }
-    for (final p in [nav.page, ?nav.leaving]) {
-      if (p is SearchPage) {
-        p.cellSpring.step(p.cell.toDouble(), dt);
-        busy |= !p.cellSpring.isSettled;
       }
     }
     for (final p in [nav.page, ?nav.leaving]) {
@@ -267,7 +260,6 @@ class _DeviceScreenState extends State<DeviceScreen> with SingleTickerProviderSt
   Widget _page(DevicePage p) => switch (p) {
         MenuPage() when p.welcome => _WelcomeView(page: p, nav: nav),
         MenuPage() => _MenuView(page: p, look: widget.look, player: widget.player, lit: _lit && screenPower.value),
-        SearchPage() => _SearchView(page: p, look: widget.look),
         NowPlayingPage() => widget.look.nowPlaying(widget.player, nav.mode),
         CoverFlowPage() => CoverFlowView(page: p, player: widget.player),
       };
@@ -417,86 +409,6 @@ class _MenuView extends StatelessWidget {
           ),
       ],
     );
-  }
-}
-
-// --- Recherche -------------------------------------------------------------------
-
-/// Ce qu'on a tapé, les morceaux trouvés, et en bas la réglette de lettres
-/// (la case choisie sous le bandeau de sélection).
-class _SearchView extends StatelessWidget {
-  const _SearchView({required this.page, required this.look});
-
-  final SearchPage page;
-  final ScreenLook look;
-
-  @override
-  Widget build(BuildContext context) {
-    final rowH = look.rowHeight;
-    final ink = look.textStyle.color!;
-    return LayoutBuilder(builder: (context, box) {
-      final stripH = rowH + 2;
-      final rows = ((box.maxHeight - stripH - rowH) / rowH).floor().clamp(0, 99);
-      final cellW = (look.textStyle.fontSize ?? 12) * 1.75;
-      final pos = page.cellSpring.value;
-      final cx = box.maxWidth / 2;
-      final results = page.results;
-      return Stack(
-        children: [
-          // Ce qu'on a tapé (ou le mode d'emploi), et le nombre de morceaux.
-          Positioned(
-            left: 0,
-            right: 0,
-            top: 0,
-            height: rowH,
-            child: look.row(
-              MenuEntry(
-                page.query.isEmpty ? tr('Choisir des lettres') : '${page.query}_',
-                value: page.query.isEmpty ? null : () => '${results.length}',
-              ),
-              selected: false,
-            ),
-          ),
-          Positioned(left: 0, right: 0, top: rowH - 0.5, height: 1, child: ColoredBox(color: ink.withValues(alpha: 0.35))),
-          for (var i = 0; i < rows && i < results.length; i++)
-            Positioned(
-              left: 0,
-              right: 0,
-              top: (i + 1) * rowH,
-              height: rowH,
-              child: Opacity(opacity: 0.75, child: look.row(MenuEntry(results[i].title), selected: false)),
-            ),
-          Positioned(left: 0, right: 0, bottom: stripH - 0.5, height: 1, child: ColoredBox(color: ink.withValues(alpha: 0.35))),
-          Positioned(left: cx - cellW / 2, bottom: 1, width: cellW, height: rowH, child: look.highlight()),
-          for (var i = 0; i < SearchPage.cells; i++)
-            if (((i - pos) * cellW).abs() < cx + cellW)
-              Positioned(
-                left: cx + (i - pos) * cellW - cellW / 2,
-                bottom: 1,
-                width: cellW,
-                height: rowH,
-                child: Center(child: _cell(i, i == page.cell ? look.selectedInk : ink)),
-              ),
-        ],
-      );
-    });
-  }
-
-  /// Une case de la réglette : une lettre, ou le dessin de la touche
-  /// (espace, effacer : toutes les polices n'ont pas ces signes).
-  Widget _cell(int i, Color color) {
-    final size = look.textStyle.fontSize ?? 12;
-    return switch (i) {
-      SearchPage.space => Icon(Icons.space_bar_rounded, size: size * 1.15, color: color),
-      SearchPage.delete => Icon(Icons.backspace_outlined, size: size, color: color),
-      _ => Text(
-          SearchPage.cellLabel(i),
-          maxLines: 1,
-          softWrap: false,
-          // « OK » tient dans une case.
-          style: TextStyle(color: color, fontSize: i == SearchPage.done ? size * 0.82 : null),
-        ),
-    };
   }
 }
 

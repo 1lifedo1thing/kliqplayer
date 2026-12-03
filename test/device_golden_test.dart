@@ -201,30 +201,6 @@ void main() {
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/classic_albums.png'));
     });
 
-    testWidgets('recherche', (tester) async {
-      await _show(tester, DeviceStage(player: _player(index: 0), initial: model));
-      await _key(tester, LogicalKeyboardKey.enter); // Musique
-      await _key(tester, LogicalKeyboardKey.arrowDown, 9); // tout en bas
-      await _key(tester, LogicalKeyboardKey.enter); // Recherche
-      await _key(tester, LogicalKeyboardKey.arrowDown, 4);
-      await _key(tester, LogicalKeyboardKey.enter); // E
-      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/classic_search.png'));
-    });
-
-    testWidgets('recherche au clavier : même écran qu\'à la molette', (tester) async {
-      await _show(tester, DeviceStage(player: _player(index: 0), initial: model));
-      await _key(tester, LogicalKeyboardKey.enter); // Musique
-      await _key(tester, LogicalKeyboardKey.arrowDown, 9); // tout en bas
-      await _key(tester, LogicalKeyboardKey.enter); // Recherche
-      await _key(tester, LogicalKeyboardKey.keyE);
-      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/classic_search.png'));
-      // K (monter en H J K L) tape aussi : elle ne remonte pas dans la liste.
-      await _key(tester, LogicalKeyboardKey.keyK);
-      await _key(tester, LogicalKeyboardKey.backspace, 2);
-      await _key(tester, LogicalKeyboardKey.keyE);
-      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/classic_search.png'));
-    });
-
     testWidgets('en lecture : étoiles, puis aléatoire', (tester) async {
       await _show(tester, DeviceStage(player: _player(index: 5, position: const Duration(minutes: 1, seconds: 23)), initial: model));
       await _key(tester, LogicalKeyboardKey.arrowDown, 3);
@@ -325,16 +301,6 @@ void main() {
       await _key(tester, LogicalKeyboardKey.arrowDown, 3);
       await _key(tester, LogicalKeyboardKey.enter); // Répéter : Non → Un
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/classic_settings.png'));
-    });
-
-    testWidgets('recherche (Mini)', (tester) async {
-      await _show(tester, DeviceStage(player: _player(index: 0), initial: const MiniModel()));
-      await _key(tester, LogicalKeyboardKey.enter); // Musique
-      await _key(tester, LogicalKeyboardKey.arrowDown, 9);
-      await _key(tester, LogicalKeyboardKey.enter); // Recherche
-      await _key(tester, LogicalKeyboardKey.arrowDown, 11);
-      await _key(tester, LogicalKeyboardKey.enter); // L
-      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/mini_search.png'));
     });
 
     testWidgets('pochette en grand (5e génération)', (tester) async {

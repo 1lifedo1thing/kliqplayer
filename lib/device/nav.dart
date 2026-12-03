@@ -244,33 +244,6 @@ class CoverFlowPage extends DevicePage {
 /// aléatoire.
 enum NowPlayingMode { progress, volume, scrub, rating, art, shuffle }
 
-/// La recherche (Musique › Recherche) : une réglette de lettres parcourue
-/// à la molette, le bouton central ajoute la lettre ; les morceaux trouvés
-/// s'affichent au-dessus, « OK » ouvre leur liste.
-class SearchPage extends DevicePage {
-  @override
-  String get title => tr('Recherche');
-
-  static const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-
-  /// Cases après les lettres : espace, effacer, terminer.
-  static const space = 36, delete = 37, done = 38, cells = 39;
-
-  static String cellLabel(int i) => switch (i) {
-        space => '␣',
-        delete => '⌫',
-        done => 'OK',
-        _ => letters[i],
-      };
-
-  String query = '';
-  int cell = 0;
-  final cellSpring = Spring(0, stiffness: 1400, damping: 1);
-
-  /// Les morceaux trouvés pour [query].
-  List<Track> results = const [];
-}
-
 /// Durées possibles du rétroéclairage, en secondes (0 : toujours allumé).
 const backlightChoices = [0, 2, 5, 10, 15, 20, 30];
 
@@ -343,7 +316,7 @@ class DeviceNav extends ChangeNotifier {
     _openIfPlaying();
     if (player.libraryVersion == _libraryVersion) return;
     _libraryVersion = player.libraryVersion;
-    final at = stack.indexWhere((p) => p is CoverFlowPage || p is SearchPage || (p is MenuPage && p.music));
+    final at = stack.indexWhere((p) => p is CoverFlowPage || (p is MenuPage && p.music));
     if (at < 1) return;
     final top = stack.last;
     stack.removeRange(at, stack.length);
@@ -504,10 +477,6 @@ class DeviceNav extends ChangeNotifier {
         if (sel < p.top) p.top = sel;
         final rows = rowsOf(p);
         if (sel >= p.top + rows) p.top = sel - rows + 1;
-      case final SearchPage p:
-        final cell = (p.cell + delta).clamp(0, SearchPage.cells - 1);
-        if (cell == p.cell) return false;
-        p.cell = cell;
       case NowPlayingPage() when mode == NowPlayingMode.rating:
         final track = player.current;
         if (track == null) return false;
@@ -577,20 +546,6 @@ class DeviceNav extends ChangeNotifier {
           ..value = p.trackTop.toDouble()
           ..velocity = 0;
         notifyListeners();
-      case final SearchPage p:
-        switch (p.cell) {
-          case SearchPage.done:
-            if (p.results.isNotEmpty) _push(_tracks(p.query.trim(), p.results));
-            return;
-          case SearchPage.delete:
-            if (p.query.isNotEmpty) p.query = p.query.substring(0, p.query.length - 1);
-          case SearchPage.space:
-            if (p.query.isNotEmpty && !p.query.endsWith(' ')) p.query += ' ';
-          default:
-            if (p.query.length < 24) p.query += SearchPage.letters[p.cell];
-        }
-        p.results = _search(p.query);
-        notifyListeners();
       case NowPlayingPage():
         // Le bouton central passe d'un affichage au suivant, puis revient
         // à la progression.
@@ -603,60 +558,6 @@ class DeviceNav extends ChangeNotifier {
         }
         notifyListeners();
     }
-  }
-
-  /// Recherche au clavier, plus simple que la réglette : lettres, chiffres
-  /// et espace s'ajoutent, Retour arrière efface (recherche vide : revient),
-  /// Entrée ouvre les morceaux trouvés, Échap revient. Vrai si la touche
-  /// est prise ; les flèches restent à la molette.
-  bool searchKey(KeyEvent e) {
-    final p = page;
-    if (p is! SearchPage || e is KeyUpEvent) return false;
-    final k = e.logicalKey;
-    if (k == LogicalKeyboardKey.escape) {
-      if (e is KeyDownEvent) menu();
-      return true;
-    }
-    // Entrée : la recherche tapée, ses morceaux ; rien encore, c'est le
-    // bouton central (la lettre de la réglette).
-    if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter) {
-      if (p.query.isEmpty) return false;
-      if (e is KeyDownEvent && p.results.isNotEmpty) _push(_tracks(p.query.trim(), p.results));
-      return true;
-    }
-    if (k == LogicalKeyboardKey.backspace) {
-      if (p.query.isEmpty) return false; // Retour arrière : MENU, comme ailleurs
-      p.query = p.query.substring(0, p.query.length - 1);
-    } else {
-      final c = e.character;
-      if (c == null || c.runes.length != 1) return false;
-      if (c == ' ') {
-        if (p.query.isEmpty || p.query.endsWith(' ')) return true;
-        p.query += ' ';
-      } else if (RegExp(r'^[\p{L}\p{N}]$', unicode: true).hasMatch(c)) {
-        if (p.query.length >= 24) return true;
-        p.query += c.toUpperCase();
-        // La réglette glisse jusqu'à la lettre tapée.
-        final at = SearchPage.letters.indexOf(c.toUpperCase());
-        if (at >= 0) p.cell = at;
-      } else {
-        return false;
-      }
-    }
-    p.results = _search(p.query);
-    notifyListeners();
-    return true;
-  }
-
-  /// Les morceaux dont le titre, l'artiste ou l'album contient [query].
-  List<Track> _search(String query) {
-    final q = query.trim().toLowerCase();
-    if (q.isEmpty) return const [];
-    bool has(String s) => s.toLowerCase().contains(q);
-    return [
-      for (final t in player.tracks)
-        if (has(t.title) || has(t.artist) || has(t.album)) t,
-    ]..sort((a, b) => _cmp(a.title, b.title));
   }
 
   void menu() {
@@ -789,7 +690,6 @@ class DeviceNav extends ChangeNotifier {
         MenuEntry(tr('Morceaux'), open: _songs),
         // (Seulement si les fichiers en donnent : Spotify n'en a pas par morceau.)
         if (player.tracks.any((t) => t.genre != null)) MenuEntry(tr('Genres'), open: _genres),
-        MenuEntry(tr('Recherche'), open: SearchPage.new),
       ]);
 
   MenuPage _genres() => MenuPage(tr('Genres'), music: true, () {
