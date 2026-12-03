@@ -51,6 +51,24 @@ String? _image(Object? images) {
   return list.first['url'] as String?;
 }
 
+/// Un artiste ou un album trouvé, en [Track] : son uri comme id, [subtitle]
+/// à la place de l'artiste (voir [MusicSource.search]).
+Track _whole(Map<String, Object?> json, String subtitle) => Track(
+      id: json['uri'] as String? ?? '',
+      title: json['name'] as String? ?? '',
+      artist: subtitle,
+      album: '',
+      artworkUrl: _image(json['images']),
+    );
+
+String? _year(Map<String, Object?> album) {
+  final date = album['release_date'] as String? ?? '';
+  return date.length >= 4 ? date.substring(0, 4) : null;
+}
+
+String _names(Map<String, Object?> json) =>
+    ((json['artists'] as List?) ?? const []).whereType<Map>().map((a) => a['name'] as String? ?? '').join(', ');
+
 String? _albumId(Map<String, Object?> json, Map<String, Object?>? album) =>
     ((json['album'] as Map<String, Object?>?) ?? album)?['id'] as String?;
 
@@ -459,6 +477,89 @@ class SpotifySource extends MusicSource {
   final SpotifyAccount account;
   SpotifyApi get _api => account.api;
 
+  @override
+  Future<Map<SearchKind, List<Track>>> Function(String query, Set<SearchKind> kinds) get search =>
+      (query, kinds) async {
+        // (10 au plus par sorte : au-delà, Spotify répond « Invalid limit ».)
+        final data = await _api.get('/search', {'q': query, 'type': kinds.map((k) => k.name).join(','), 'limit': '10'});
+        List<Map<String, Object?>> items(SearchKind k) =>
+            (((data?['${k.name}s'] as Map?)?['items'] as List?) ?? const []).whereType<Map<String, Object?>>().toList();
+        return {
+          for (final k in kinds)
+            k: [
+              for (final i in items(k))
+                switch (k) {
+                  SearchKind.track => spotifyTrack(i),
+                  SearchKind.artist => _whole(i, tr('Artiste')),
+                  SearchKind.album => _whole(i, [?_year(i), _names(i)].join(' • ')),
+                },
+            ],
+        };
+      };
+
+  @override
+  Future<({List<Track> tracks, List<Track> albums})> Function(Track item, SearchKind kind) get details =>
+      (item, kind) async {
+        final id = item.id.split(':').last;
+        if (kind == SearchKind.album) {
+          // L'album et ses 50 premiers titres, en une demande.
+          final a = await _api.get('/albums/$id');
+          final items = ((a?['tracks'] as Map?)?['items'] as List?) ?? const [];
+          return (tracks: [for (final t in items.whereType<Map<String, Object?>>()) spotifyTrack(t, album: a)], albums: const <Track>[]);
+        }
+        // Ses titres populaires : Spotify ne les donne plus aux applis en mode
+        // développeur (février 2026) ; une recherche par artiste en approche.
+        final popular = search('artist:"${item.title}"', {SearchKind.track});
+        // Toute sa discographie (200 au plus), pour la trier : Spotify donne
+        // les albums puis les singles, pas par date. 10 par demande au plus,
+        // quatre demandes à la fois.
+        Future<Map<String, Object?>?> page(int offset) =>
+            _api.get('/artists/$id/albums', {'include_groups': 'album,single', 'limit': '10', 'offset': '$offset'});
+        final first = await page(0);
+        final total = ((first?['total'] as num?)?.toInt() ?? 0).clamp(0, 200);
+        final pages = [first];
+        for (var o = 10; o < total; o += 40) {
+          pages.addAll(await Future.wait([for (var x = o; x < o + 40 && x < total; x += 10) page(x)]));
+        }
+        final raw = [
+          for (final p in pages) ...((p?['items'] as List?) ?? const []).whereType<Map<String, Object?>>(),
+        ];
+        // Les plus récents d'abord (« 2001 » avant « 2001-03-12 » : même année).
+        raw.sort((a, b) => (b['release_date'] as String? ?? '').compareTo(a['release_date'] as String? ?? ''));
+        final albums = [
+          for (final a in raw) _whole(a, [?_year(a), a['album_type'] == 'single' ? tr('Single') : tr('Album')].join(' • ')),
+        ];
+        return (tracks: (await popular)[SearchKind.track] ?? const <Track>[], albums: albums);
+      };
+
+  @override
+  Future<List<bool>> Function(List<String> ids) get saved => (ids) async {
+        final all = <bool>[];
+        for (var i = 0; i < ids.length; i += 40) {
+          final chunk = ids.sublist(i, (i + 40).clamp(0, ids.length));
+          final answer = await _api.getList('/me/library/contains', {'uris': chunk.join(',')});
+          all.addAll([for (var j = 0; j < chunk.length; j++) j < answer.length && answer[j] == true]);
+        }
+        return all;
+      };
+
+  @override
+  Future<void> Function(String id, bool keep) get save => (id, keep) async {
+        // (Depuis février 2026, une seule adresse pour titres et albums.)
+        keep ? await _api.put('/me/library', query: {'uris': id}) : await _api.delete('/me/library', query: {'uris': id});
+        _refreshSoon();
+      };
+
+  /// La bibliothèque a changé ici : redemandée bientôt (une fois pour
+  /// plusieurs ajouts de suite), l'iPod la montre à jour.
+  Timer? _refreshTimer;
+  void _refreshSoon() {
+    _refreshTimer?.cancel();
+    _refreshTimer = Timer(const Duration(seconds: 3), () async {
+      if (!_disposed) _refresh(await _readCache() ?? '');
+    });
+  }
+
   static File? get cacheFile =>
       JsonStore.inTest ? null : File(joinPath(cacheDir(), joinPath('lecteur', 'spotify-library.json')));
 
@@ -573,6 +674,7 @@ class SpotifySource extends MusicSource {
   @override
   void dispose() {
     _disposed = true;
+    _refreshTimer?.cancel();
     account.rest();
   }
 

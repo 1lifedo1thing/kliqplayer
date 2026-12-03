@@ -86,7 +86,46 @@ Future<void> _drag(WidgetTester tester, Offset from, Offset by, {Duration over =
   await g.up();
 }
 
+/// Le tiroir s'ouvre sur l'appareil en main ; ces tests partent du haut
+/// (1re génération en vue), comme si on l'y avait fait défiler.
+Future<void> _drawerToTop(WidgetTester tester) async {
+  final scroll = find.descendant(of: find.byType(DeviceDrawer), matching: find.byType(Scrollable));
+  if (scroll.evaluate().isEmpty) return;
+  tester.state<ScrollableState>(scroll.first).position.jumpTo(0);
+  await tester.pump();
+}
+
 void main() {
+  testWidgets('petit tiroir qui défile : il s\'ouvre sur l\'emplacement de l\'appareil en main', (tester) async {
+    final families = [
+      for (final f in {for (final m in deviceModels) m.family}) [for (final m in deviceModels) if (m.family == f) m],
+    ];
+    Future<double> offsetWith(DeviceModel current) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Center(
+          child: SizedBox(
+            width: 260,
+            height: 300,
+            child: DeviceDrawer(
+              key: UniqueKey(),
+              families: families,
+              current: current,
+              shown: const {},
+              contentWidth: 260,
+              onPick: (_) {},
+              onSwatch: (_, _) {},
+              onFront: () {},
+            ),
+          ),
+        ),
+      ));
+      return tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels;
+    }
+
+    expect(await offsetWith(families.first.first), 0);
+    expect(await offsetWith(families.last.first), greaterThan(0));
+  });
+
   testWidgets('le verrou se pousse aussi d\'au-dessus du boîtier', (tester) async {
     await _show(tester);
     final above = find.byKey(const ValueKey('hold-outside'));
@@ -208,6 +247,7 @@ void main() {
     await _show(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
     await _settle(tester);
+    await _drawerToTop(tester);
     final mini = find.byWidgetPredicate((w) => w is DevicePreview && w.model.family == 'mini');
     expect(mini, findsOneWidget);
     await tester.tap(mini);
@@ -226,6 +266,7 @@ void main() {
     await _show(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
     await _settle(tester);
+    await _drawerToTop(tester);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     addTearDown(mouse.removePointer);
     await mouse.addPointer(location: Offset.zero);
@@ -298,6 +339,7 @@ void main() {
     await _show(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
     await _settle(tester);
+    await _drawerToTop(tester);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     addTearDown(mouse.removePointer);
     await mouse.addPointer(location: Offset.zero);
@@ -315,6 +357,7 @@ void main() {
     await _show(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
     await _settle(tester);
+    await _drawerToTop(tester);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     addTearDown(mouse.removePointer);
     await mouse.addPointer(location: Offset.zero);
@@ -376,6 +419,7 @@ void main() {
 
     await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
     await _settle(tester);
+    await _drawerToTop(tester);
     await tester.tap(find.byWidgetPredicate((w) => w is DevicePreview && w.model.family == 'mini'));
     for (var i = 0; i < 400; i++) {
       await tester.pump(const Duration(milliseconds: 16));
@@ -456,6 +500,7 @@ void main() {
     await _show(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
     await _settle(tester);
+    await _drawerToTop(tester);
     final shuffle = find.byWidgetPredicate((w) => w is DevicePreview && w.model.family == 'shuffle4');
     await tester.ensureVisible(shuffle);
     await _settle(tester);
@@ -480,6 +525,7 @@ void main() {
     await _show(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
     await _settle(tester);
+    await _drawerToTop(tester);
     final classicSlot = find.byWidgetPredicate((w) => w is DevicePreview && w.model.family == 'classic', skipOffstage: false);
     Rect view() => tester.getRect(find.byType(Scrollable).first);
     // Le tiroir est en haut : l'emplacement du Classic, plus bas, n'est pas visible.
@@ -538,6 +584,7 @@ void main() {
     await _settle(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
     await _settle(tester);
+    await _drawerToTop(tester);
     await tester.tap(find.byWidgetPredicate((w) => w is DevicePreview && w.model.family == 'mini'));
     // L'écran s'éteint d'abord, puis la prise est arrachée.
     for (var i = 0; i < 20; i++) {
@@ -573,6 +620,7 @@ void main() {
     expect(player.shuffling, isFalse);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
     await _settle(tester);
+    await _drawerToTop(tester);
     final shuffle1Slot = find.byWidgetPredicate((w) => w is DevicePreview && w.model.family == 'shuffle1');
     await tester.ensureVisible(shuffle1Slot);
     await _settle(tester);
@@ -584,6 +632,7 @@ void main() {
     expect(player.shuffle, isFalse, reason: 'le réglage, lui, ne change pas');
     await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
     await _settle(tester);
+    await _drawerToTop(tester);
     final classicSlot = find.byWidgetPredicate((w) => w is DevicePreview && w.model.family == 'classic');
     await tester.ensureVisible(classicSlot);
     await _settle(tester);
@@ -599,12 +648,15 @@ void main() {
     await _show(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
     await _settle(tester);
+    await _drawerToTop(tester);
     expect(find.text('1RE GÉNÉRATION'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
     await _settle(tester);
+    await _drawerToTop(tester);
     Lang.set(Lang.en);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
     await _settle(tester);
+    await _drawerToTop(tester);
     expect(find.text('1ST GENERATION'), findsOneWidget, reason: 'le tiroir gardé en cache doit suivre la langue');
   });
 

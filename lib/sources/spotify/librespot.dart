@@ -76,6 +76,9 @@ class Librespot {
       '--bitrate', '320',
       // On le pilote par l'API : pas besoin qu'il s'annonce sur le réseau.
       '--disable-discovery',
+      // Au bout de ce qu'on lui donne, il enchaîne comme l'appli Spotify
+      // (la recherche du tiroir lance un seul morceau).
+      '--autoplay', 'on',
       if (Platform.isLinux && await _hasPulse()) ...['--backend', 'pulseaudio'],
       if (!hasCredentials) ...['--enable-oauth', '--oauth-port', '$oauthPort'],
       '--quiet',

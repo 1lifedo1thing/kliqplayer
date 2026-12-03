@@ -37,7 +37,19 @@ class DeviceDrawer extends StatelessWidget {
     this.frontOnRight = false,
     this.slotKeys = const {},
     this.layoutSize,
+    this.searchPanel,
+    this.searching = false,
+    this.scrollReset,
   });
+
+  /// Change à chaque fois que le tiroir s'est refermé : les emplacements
+  /// reviennent alors sur celui de l'appareil en main (s'ils défilent).
+  final Object? scrollReset;
+
+  /// L'autre face du tiroir (recherche), montrée à la place des modèles
+  /// quand [searching] (ouvert par la poignée à loupe).
+  final Widget? searchPanel;
+  final bool searching;
 
   /// Sort vers la droite : façade à droite, prolongement à gauche.
   final bool frontOnRight;
@@ -89,7 +101,7 @@ class DeviceDrawer extends StatelessWidget {
   }
 
   /// Les emplacements, disposés dans [l].
-  ({Widget grid, bool scrolls}) _grid(_Layout l) {
+  ({Widget grid, bool scrolls, double focus}) _grid(_Layout l) {
     final slots = l.slots;
     const below = 58.0; // nom gravé + pastilles
     // Même échelle pour tous : les tailles relatives sont celles des vrais.
@@ -165,7 +177,10 @@ class DeviceDrawer extends StatelessWidget {
         ],
       ),
     );
-    return (grid: grid, scrolls: scrolls);
+    // Défilement qui montre l'emplacement de l'appareil en main, centré.
+    final row = math.max(0, families.indexWhere((f) => f.first.family == current.family)) ~/ columns;
+    final focus = (row * cellH - (slots.height - cellH) / 2).clamp(0.0, math.max(0.0, cellH * rows - slots.height)).toDouble();
+    return (grid: grid, scrolls: scrolls, focus: focus);
   }
 
   @override
@@ -176,7 +191,7 @@ class DeviceDrawer extends StatelessWidget {
     final fixed = layoutSize == null ? null : _grid(_layout(layoutSize!));
     return LayoutBuilder(builder: (context, box) {
       final l = _layout(box.biggest);
-      final (:grid, :scrolls) = fixed ?? _grid(l);
+      final (:grid, :scrolls, :focus) = fixed ?? _grid(l);
       final inner = l.inner, slots = l.slots, foam = l.foam;
 
       return Stack(
@@ -198,11 +213,15 @@ class DeviceDrawer extends StatelessWidget {
           Positioned.fromRect(
             rect: slots,
             // (Plus petit que la grille pendant que le tiroir grandit : coupé.)
-            child: ClipRect(child: scrolls ? _ScrollingSlots(child: grid) : OverflowBox(
-              alignment: Alignment.topLeft,
-              maxHeight: double.infinity,
-              child: grid,
-            )),
+            child: searching && searchPanel != null
+                ? searchPanel!
+                : ClipRect(child: scrolls
+                    ? _ScrollingSlots(key: ValueKey(scrollReset), initialOffset: focus, child: grid)
+                    : OverflowBox(
+                    alignment: Alignment.topLeft,
+                    maxHeight: double.infinity,
+                    child: grid,
+                  )),
           ),
           Positioned.fromRect(
             rect: foam,
@@ -1395,16 +1414,19 @@ class _ImprintPainter extends CustomPainter {
 /// Emplacements trop nombreux pour la hauteur de la fenêtre : ils défilent
 /// à la molette (sans barre de défilement).
 class _ScrollingSlots extends StatefulWidget {
-  const _ScrollingSlots({required this.child});
+  const _ScrollingSlots({super.key, required this.child, this.initialOffset = 0});
 
   final Widget child;
+
+  /// Où il est défilé au départ.
+  final double initialOffset;
 
   @override
   State<_ScrollingSlots> createState() => _ScrollingSlotsState();
 }
 
 class _ScrollingSlotsState extends State<_ScrollingSlots> {
-  final _controller = ScrollController();
+  late final _controller = ScrollController(initialScrollOffset: widget.initialOffset);
 
   @override
   void dispose() {

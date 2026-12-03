@@ -4,7 +4,9 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:lecteur/core/library.dart';
 import 'package:lecteur/core/player.dart';
+import 'package:lecteur/core/source.dart' show SearchKind;
 import 'package:lecteur/sources/spotify/api.dart';
 import 'package:lecteur/sources/spotify/connect_engine.dart';
 import 'package:lecteur/sources/spotify/key_guide.dart';
@@ -134,6 +136,51 @@ class _FakeSpotify {
             };
           case 'GET /tracks/a1' || 'GET /tracks/a2':
             body = _track(path.split('/').last, 'Titre', 1, album: _albumA);
+          case 'GET /search':
+            body = {
+              'tracks': {
+                'items': [_track('s1', 'Trouvé', 3, album: _albumA)],
+              },
+              'artists': {
+                'items': [
+                  {'uri': 'spotify:artist:D', 'name': 'Daft Punk', 'images': const []},
+                ],
+              },
+              'albums': {
+                'items': [
+                  {..._albumA, 'release_date': '2001-03-12'},
+                  null, // (Spotify en glisse parfois)
+                ],
+              },
+            };
+          case 'GET /albums/A':
+            body = {
+              ..._albumA,
+              'tracks': {
+                'items': [_track('a1', 'Un', 1), _track('a2', 'Deux', 2)],
+              },
+            };
+          case 'GET /artists/D/albums':
+            body = {
+              'items': [
+                {..._albumA, 'release_date': '2001', 'album_type': 'album'},
+                {..._albumB, 'release_date': '2013-05-17', 'album_type': 'single'},
+              ],
+              'total': 2,
+              'next': null,
+            };
+          case 'GET /artists/E/albums':
+            // 25 albums, un par année depuis 2000, dans le désordre de Spotify.
+            final offset = int.parse(req.url.queryParameters['offset'] ?? '0');
+            body = {
+              'items': [
+                for (var i = offset; i < offset + 10 && i < 25; i++)
+                  {'uri': 'spotify:album:e$i', 'name': 'E$i', 'release_date': '${2000 + (i * 7) % 25}', 'album_type': 'album'},
+              ],
+              'total': 25,
+            };
+          case 'GET /me/library/contains':
+            return http.Response('[true,false]', 200, headers: {'content-type': 'application/json'});
           case 'GET /tracks/b1':
             body = _track('b1', 'Liké', 4, album: _albumB);
           default:
@@ -206,6 +253,55 @@ void main() {
       'uris': ['spotify:track:a1', 'spotify:track:a2', 'spotify:track:b1'],
       'offset': {'position': 2},
     });
+  });
+
+  test('recherche du tiroir : un seul morceau lancé, Spotify enchaîne', () async {
+    final fake = _FakeSpotify()..deviceActive = true;
+    final source = SpotifySource(_account(fake));
+    final player = PlayerController(source);
+    addTearDown(player.dispose);
+    final all = await source.search('daft punk', SearchKind.values.toSet());
+    expect(fake.calls, contains('GET /search?q=daft+punk&type=track%2Cartist%2Calbum&limit=10'));
+    final found = all[SearchKind.track]!;
+    expect([for (final t in found) (t.id, t.title, t.album)], [('spotify:track:s1', 'Trouvé', 'Album A')]);
+    expect([for (final a in all[SearchKind.artist]!) (a.id, a.title)], [('spotify:artist:D', 'Daft Punk')]);
+    expect([for (final a in all[SearchKind.album]!) (a.id, a.artist)], [('spotify:album:A', '2001 • Artiste')]);
+    await player.playTracks(found, 0);
+    expect(fake.bodies['PUT /me/player/play'], {
+      'uris': ['spotify:track:s1'],
+      'offset': {'position': 0},
+    });
+  });
+
+  test('tiroir : un album ouvert, un artiste et sa discographie, la bibliothèque', () async {
+    final fake = _FakeSpotify();
+    final source = SpotifySource(_account(fake));
+    final album = await source.details(Track(id: 'spotify:album:A', title: 'Album A', artist: '', album: ''), SearchKind.album);
+    expect([for (final t in album.tracks) (t.id, t.album, t.artworkUrl)], [
+      ('spotify:track:a1', 'Album A', 'https://i/300'),
+      ('spotify:track:a2', 'Album A', 'https://i/300'),
+    ]);
+    final artist = await source.details(Track(id: 'spotify:artist:D', title: 'Daft Punk', artist: '', album: ''), SearchKind.artist);
+    expect(fake.calls, contains('GET /search?q=artist%3A%22Daft+Punk%22&type=track&limit=10'));
+    expect(fake.calls, contains('GET /artists/D/albums?include_groups=album%2Csingle&limit=10&offset=0'));
+    expect([for (final a in artist.albums) (a.id, a.artist)], [('spotify:album:B', '2013 • Single'), ('spotify:album:A', '2001 • Album')]);
+    expect(await source.saved(['spotify:track:a1', 'spotify:album:B']), [true, false]);
+    await source.save('spotify:album:B', true);
+    await source.save('spotify:track:a1', false);
+    expect(fake.calls, containsAllInOrder(['PUT /me/library?uris=spotify%3Aalbum%3AB', 'DELETE /me/library?uris=spotify%3Atrack%3Aa1']));
+    source.dispose();
+  });
+
+  test('discographie : toutes les pages (quatre à la fois), triée des plus récents aux plus anciens', () async {
+    final fake = _FakeSpotify();
+    final source = SpotifySource(_account(fake));
+    final artist = await source.details(Track(id: 'spotify:artist:E', title: 'E', artist: '', album: ''), SearchKind.artist);
+    expect(fake.calls.where((c) => c.startsWith('GET /artists/E/albums')).length, 3);
+    final years = [for (final a in artist.albums) a.artist.split(' ').first];
+    expect(years.length, 25);
+    expect(years.first, '2024');
+    expect(years.last, '2000');
+    source.dispose();
   });
 
   test('Couleur au hasard, autre teinte : Spotify reçoit toute la nouvelle suite, le morceau en cours d\'abord', () async {

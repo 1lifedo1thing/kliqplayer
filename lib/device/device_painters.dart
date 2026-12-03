@@ -111,7 +111,10 @@ class _SideClip extends CustomClipper<Rect> {
 /// Poignée du tiroir : une languette d'aluminium microbillé, arrondie du
 /// côté qui dépasse, avec une encoche pour le doigt.
 class _HandlePainter extends CustomPainter {
-  const _HandlePainter(this.side, {this.resize = false});
+  const _HandlePainter(this.side, {this.resize = false, this.search = false});
+
+  /// Une loupe gravée (poignée de la recherche, sous celle du tiroir).
+  final bool search;
 
   /// Une double flèche en biais gravée (poignée qui redimensionne, aux coins
   /// du bas).
@@ -166,18 +169,23 @@ class _HandlePainter extends CustomPainter {
           [Colors.white.withValues(alpha: 0.9), Colors.black.withValues(alpha: 0.2)],
         ),
     );
-    if (resize) {
-      // Double flèche en biais, vers le coin : même gravure que le chevron.
+    if (resize || search) {
+      // Double flèche en biais, vers le coin (ou loupe) : même gravure que le chevron.
       final c = Offset(size.width - 12, size.height / 2), a = 5.0, h = 3.2;
-      final path = Path()
-        ..moveTo(c.dx - a, c.dy - a)
-        ..lineTo(c.dx + a, c.dy + a)
-        ..moveTo(c.dx - a, c.dy - a + h)
-        ..lineTo(c.dx - a, c.dy - a)
-        ..lineTo(c.dx - a + h, c.dy - a)
-        ..moveTo(c.dx + a - h, c.dy + a)
-        ..lineTo(c.dx + a, c.dy + a)
-        ..lineTo(c.dx + a, c.dy + a - h);
+      final path = search
+          ? (Path()
+            ..addOval(Rect.fromCircle(center: c - const Offset(1.5, 1.5), radius: 4))
+            ..moveTo(c.dx + 1.5, c.dy + 1.5)
+            ..lineTo(c.dx + 5, c.dy + 5))
+          : (Path()
+            ..moveTo(c.dx - a, c.dy - a)
+            ..lineTo(c.dx + a, c.dy + a)
+            ..moveTo(c.dx - a, c.dy - a + h)
+            ..lineTo(c.dx - a, c.dy - a)
+            ..lineTo(c.dx - a + h, c.dy - a)
+            ..moveTo(c.dx + a - h, c.dy + a)
+            ..lineTo(c.dx + a, c.dy + a)
+            ..lineTo(c.dx + a, c.dy + a - h));
       Paint stroke() => Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.8
@@ -213,7 +221,7 @@ class _HandlePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _HandlePainter old) => old.side != side || old.resize != resize;
+  bool shouldRepaint(covariant _HandlePainter old) => old.side != side || old.resize != resize || old.search != search;
 }
 
 /// Voyant d'état d'un shuffle, sur la tranche du haut : éteint, ou vert vif

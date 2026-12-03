@@ -25,6 +25,7 @@ class SpotifyError implements NoticeException {
   String get message => switch ((status, reason)) {
         (_, 'NO_ACTIVE_DEVICE') || (404, _) when reason != 'NOT_FOUND' => tr('Aucun appareil Spotify'),
         (_, 'PREMIUM_REQUIRED') => tr('Spotify Premium requis'),
+        (403, _) when detail?.toLowerCase().contains('scope') ?? false => tr('Spotify : reconnectez-vous'),
         (403, _) => '${tr('Spotify : refusé')}${detail == null ? '' : ' ($detail)'}',
         // Avec le temps à attendre, quand Spotify le donne.
         (429, _) => switch (retryAfter) {
@@ -63,6 +64,12 @@ class SpotifyApi {
   /// Corps JSON de la réponse (null : pas de contenu, 204).
   Future<Map<String, Object?>?> get(String path, [Map<String, String>? query]) => _send('GET', _uri(path, query));
 
+  /// Pour les réponses qui sont une liste (« contains »).
+  Future<List<Object?>> getList(String path, [Map<String, String>? query]) async =>
+      (await _request('GET', _uri(path, query))) as List<Object?>? ?? const [];
+
+  Future<void> delete(String path, {Map<String, String>? query}) => _send('DELETE', _uri(path, query));
+
   Future<void> put(String path, {Map<String, String>? query, Object? body}) =>
       _send('PUT', _uri(path, query), body: body);
 
@@ -83,6 +90,11 @@ class SpotifyApi {
   }
 
   Future<Map<String, Object?>?> _send(String method, Uri uri, {Object? body}) async {
+    final data = await _request(method, uri, body: body);
+    return data is Map<String, Object?> ? data : null;
+  }
+
+  Future<Object?> _request(String method, Uri uri, {Object? body}) async {
     var renewed = false, force = false;
     final blocked = _blockedUntil.difference(DateTime.now());
     if (blocked > Duration.zero) {
@@ -136,8 +148,7 @@ class SpotifyApi {
       }
       if (res.body.isEmpty || res.statusCode == 204) return null;
       try {
-        final data = jsonDecode(res.body);
-        return data is Map<String, Object?> ? data : null;
+        return jsonDecode(res.body);
       } on FormatException {
         return null; // (certaines commandes répondent un identifiant brut)
       }

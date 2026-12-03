@@ -3,6 +3,9 @@ import 'package:flutter/foundation.dart';
 import 'engine.dart';
 import 'library.dart';
 
+/// Ce que cherche la recherche du tiroir.
+enum SearchKind { track, artist, album }
+
 /// D'où vient la musique : un dossier, Spotify… Chaque source donne sa
 /// bibliothèque, ses pochettes et le moteur qui la joue.
 abstract class MusicSource {
@@ -21,6 +24,22 @@ abstract class MusicSource {
   Future<Uint8List?> listArtwork(SongList list) async => null;
 
   PlaybackEngine createEngine();
+
+  /// Recherche dans tout le catalogue (tiroir), une liste par sorte demandée ;
+  /// null : la source ne sait pas. Artistes et albums reviennent en [Track]
+  /// dont l'id est leur uri (joués entiers), le sous-titre dans [Track.artist].
+  Future<Map<SearchKind, List<Track>>> Function(String query, Set<SearchKind> kinds)? get search => null;
+
+  /// Le détail d'un artiste ou d'un album trouvé par [search] : ses titres,
+  /// et pour un artiste ses albums (même forme que [search]), les plus
+  /// récents d'abord.
+  Future<({List<Track> tracks, List<Track> albums})> Function(Track item, SearchKind kind)? get details => null;
+
+  /// Bibliothèque : lesquels de ces titres ou albums (ids) y sont déjà…
+  Future<List<bool>> Function(List<String> ids)? get saved => null;
+
+  /// … et y ajouter (ou en retirer) un titre ou un album.
+  Future<void> Function(String id, bool keep)? get save => null;
 
   /// Appelé par la source quand sa bibliothèque a changé sans qu'on le lui
   /// demande (rafraîchie en arrière-plan) : il faut la recharger.

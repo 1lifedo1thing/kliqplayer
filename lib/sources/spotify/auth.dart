@@ -30,6 +30,9 @@ class SpotifyAuth {
 
   static const scopes = [
     'user-library-read',
+    // Ajouter un titre ou un album à sa bibliothèque (recherche du tiroir).
+    // (Ajouté le 3 décembre 2026 : les connexions d'avant doivent se refaire.)
+    'user-library-modify',
     'playlist-read-private',
     'playlist-read-collaborative',
     'user-read-private',

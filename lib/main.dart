@@ -19,6 +19,7 @@ import 'sources/spotify/spotify_source.dart';
 import 'device/device.dart';
 import 'device/nav.dart' show windowAllSpaces, windowOnTop;
 import 'device/screen.dart';
+import 'device/search.dart' show typingInField;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -217,7 +218,8 @@ class _LecteurAppState extends State<LecteurApp> {
   /// n'utilise pas remonte jusqu'ici (en Z Q S D, Q sert à revenir : on
   /// quitte avec Échap).
   KeyEventResult _onKey(FocusNode _, KeyEvent e) {
-    if (e is! KeyDownEvent) return KeyEventResult.ignored;
+    // (Espace, Q, Échap tapés dans la recherche du tiroir : pour le champ.)
+    if (e is! KeyDownEvent || typingInField()) return KeyEventResult.ignored;
     switch (e.logicalKey) {
       case LogicalKeyboardKey.space:
         widget.player.playPause();
@@ -270,7 +272,7 @@ void _cleanOldSettings() {
     final value = Settings.getString('$old$key');
     if (value != null && Settings.getString('device.$key') == null) Settings.setString('device.$key', value);
   }
-  Settings.remove(['deck', '${old}zoom', 'spotify.device', 'device.place', for (final key in moved) '$old$key']);
+  Settings.remove(['deck', '${old}zoom', 'spotify.device', 'device.place', 'shuffle.order', for (final key in moved) '$old$key']);
 }
 
 /// Au lancement, le baladeur monte du bas de la fenêtre jusqu'à sa place.

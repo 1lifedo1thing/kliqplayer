@@ -59,21 +59,14 @@ class _DeviceBodyState extends State<DeviceBody> {
     super.dispose();
   }
 
-  /// L'interrupteur de la tranche : le verrou, ou sur un shuffle (qui n'a
-  /// pas d'écran à verrouiller) le choix entre lecture dans l'ordre et
-  /// aléatoire.
-  bool get _switchOn => widget.model.hasScreen ? _nav.locked : !widget.player.forcedShuffle;
+  /// L'interrupteur de la tranche : le verrou, sur tous les modèles.
+  bool get _switchOn => _nav.locked;
 
   void _flipSwitch() {
     WheelClick.instance.hold();
-    if (widget.model.hasScreen) {
-      _nav.toggleLock();
-    } else {
-      final ordered = widget.player.forcedShuffle;
-      Settings.setString('shuffle.order', ordered ? 'on' : 'off');
-      widget.player.setForcedShuffle(!ordered);
-      _blink();
-    }
+    _nav.toggleLock();
+    // Un shuffle n'a pas d'écran pour montrer le cadenas : son voyant clignote.
+    if (!widget.model.hasScreen) _blink();
   }
 
   KeyEventResult _onKey(FocusNode _, KeyEvent e) {

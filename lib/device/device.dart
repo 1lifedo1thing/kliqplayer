@@ -31,6 +31,7 @@ import 'vintage.dart';
 import 'model.dart';
 import 'nav.dart';
 import 'screen.dart';
+import 'search.dart';
 import 'shuffle.dart';
 import 'wheel.dart';
 
@@ -44,7 +45,9 @@ part 'device_window.dart';
 
 /// Un shuffle joue dans le désordre, sauf si son interrupteur est sur
 /// « dans l'ordre » (retenu d'une fois sur l'autre).
-bool _shuffles(DeviceModel m) => !m.hasScreen && Settings.getString('shuffle.order') != 'on';
+/// Un shuffle (sans écran) joue toujours en aléatoire : son interrupteur est
+/// le verrou, comme sur les autres.
+bool _shuffles(DeviceModel m) => !m.hasScreen;
 
 
 /// Tous les modèles et leurs teintes, dans l'ordre du tiroir : par date de
@@ -336,6 +339,21 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
   }
   bool _wantOpen = false;
 
+  /// Le tiroir montre la recherche au lieu des modèles.
+  bool _searching = false;
+
+  /// Fermetures du tiroir : à chacune, ses emplacements reviennent sur
+  /// l'appareil en main (refait tiroir rangé : sa photo est prête avant
+  /// qu'il ressorte).
+  int _drawerClosings = 0;
+  bool _drawerWasOpen = false;
+  final _searchFocus = FocusNode();
+
+  /// Rend le clavier au baladeur (Espace, T…), sinon il irait au champ caché.
+  void _releaseSearchFocus() {
+    if (_searchFocus.hasFocus) _searchFocus.unfocus(disposition: UnfocusDisposition.previouslyFocusedChild);
+  }
+
   // Lâché après avoir été tenu (Windows) : le baladeur glisse d'où on l'a posé
   // jusqu'à sa place. Le décalage qui reste à parcourir, ramené à zéro.
   final _backX = Spring(0, stiffness: 190, damping: 0.9);
@@ -427,23 +445,48 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
     }
     final m = _model, pad = _devicePadding(s.width, s.height);
     final f = math.min(_homeFit, math.min((s.width - pad.horizontal) / m.size.width, (s.height - pad.vertical) / m.size.height));
-    final w = m.size.width * f + pad.horizontal;
+    // Toujours de quoi sortir le tiroir à côté de l'appareil entier, comme
+    // dans une tuile : la retailler à chaque ouverture laisse voir l'ancienne
+    // image étirée (Flutter n'a que 100 ms pour en peindre une à la nouvelle
+    // taille, sinon GTK montre l'ancienne). Le baladeur reste au centre.
+    final devW = m.size.width * f;
+    final drawer = _floatDrawerW(m, devW, _drawerScaleFor(m, m.size.height * f * _sizeScale));
+    final w = math.max(devW + pad.horizontal, devW + drawer - _tuck + 2 * 14);
     // La place du câble (position fixe) dépend de la hauteur : quelques tours suffisent.
     var h = s.height;
     for (var i = 0; i < 4; i++) {
       h = m.size.height * f + _devicePadding(w, h).vertical;
     }
-    if ((w - s.width).abs() < 2 && (h - s.height).abs() < 2) return;
-    _resizeLinuxWindow(w, h);
+    // (Déjà à la bonne taille : on regarde quand même si elle flotte.)
+    _resizeLinuxWindow(w, h, resize: (w - s.width).abs() >= 2 || (h - s.height).abs() >= 2);
   }
 
+  static bool _noAnim = false;
+
+  /// Linux : la fenêtre est flottante (pas en tuile) ; elle garde alors la
+  /// place du tiroir, à cette largeur ([ds] : échelle du tiroir).
+  bool _floating = false;
+  static double _floatDrawerW(DeviceModel m, double deviceW, double ds) {
+    // Les nano fines (toutes sauf la 3G, trapue) : à leur largeur, le tiroir
+    // sortirait trop peu ; on le compte sur leur hauteur, comme un Classic
+    // (1,7 × sa largeur, c'est à peu près sa hauteur).
+    final thin = m.family.startsWith('nano') && m.size.height > 2 * m.size.width;
+    return (thin ? deviceW * m.size.height / m.size.width : deviceW * 1.7).clamp(230.0, 560.0) * ds;
+  }
+
+  void _setFloating(bool on) {
+    if (on == _floating || !mounted) return;
+    setState(() => _floating = on);
+  }
   static final _hyprland = Platform.isLinux && Platform.environment['HYPRLAND_INSTANCE_SIGNATURE'] != null;
 
   /// Linux : la fenêtre à [w] × [h], même centre.
-  Future<void> _resizeLinuxWindow(double w, double h) async {
+  Future<void> _resizeLinuxWindow(double w, double h, {bool resize = true}) async {
     // Hyprland n'écoute pas la taille que demande une fenêtre flottante : on la lui donne
     // (et rien à GTK, qui la rappliquerait plus tard, par-dessus).
     if (!_hyprland) {
+      _setFloating(true); // (la tuile d'un autre gestionnaire ignore la taille demandée)
+      if (!resize) return;
       try {
         final win = WindowManager.instance.getCurrent();
         if (win == null) return;
@@ -456,7 +499,14 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
         // retailleraient à leur tour : sans fin. On la laisse à Hyprland.
         final clients = await Process.run('hyprctl', ['-j', 'clients']);
         final me = (jsonDecode('${clients.stdout}') as List).where((c) => c['pid'] == pid);
-        if (me.isEmpty || me.first['floating'] != true) return;
+        _setFloating(me.isNotEmpty && me.first['floating'] == true);
+        if (!_floating || !resize) return;
+        // Hyprland anime le changement de taille en étirant l'ancienne image
+        // (molette ovale) : pas d'animation pour cette fenêtre.
+        if (!_noAnim) {
+          _noAnim = true;
+          await Process.run('hyprctl', ['dispatch', 'hl.dsp.window.set_prop({ window = "$at", prop = "no_anim", value = "1" })']);
+        }
         final r = await Process.run('hyprctl', ['dispatch', 'hl.dsp.window.resize({ x = $x, y = $y, window = "$at" })']);
         // (Configuration d'avant Lua.)
         if ('${r.stdout}'.trim() != 'ok') await Process.run('hyprctl', ['dispatch', 'resizewindowpixel', 'exact $x $y,$at']);
@@ -726,6 +776,7 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
     _backGiveUp?.cancel();
     _nav.dispose();
     _drawerSnap.dispose();
+    _searchFocus.dispose();
     _deviceSnap.dispose();
     _ticker.dispose();
     super.dispose();
@@ -752,6 +803,12 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
       _lift.step(0, dt);
       if (_open.isSettled) {
         _open.value = _wantOpen ? 1 : 0;
+        if (_wantOpen) {
+          _drawerWasOpen = true;
+        } else if (_drawerWasOpen) {
+          _drawerWasOpen = false;
+          _drawerClosings++;
+        }
         // Rentré : la fenêtre reprend sa taille.
         if (!_wantOpen && _frameDrawer && _phase == _Swap.none) {
           _frameDrawer = false;
@@ -790,6 +847,7 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
     }
     _stepSway(dt);
     _stepGlow(dt);
+    if (!_wantOpen) _releaseSearchFocus();
     _updateDrawerSnap();
     setState(() {});
     if (!_dragging &&
@@ -1135,9 +1193,21 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
   }
 
   /// Clic sur une poignée : le tiroir sort de ce côté.
-  void _openSide(int side) {
+  void _openSide(int side, {bool search = false}) {
     if (!_wantOpen && _open.value.abs() < 0.02) _side = side;
+    _showSearch(search);
     _setOpen(true);
+  }
+
+  /// Le tiroir montre la recherche ([on]) ou les modèles. Le clavier va au
+  /// champ de recherche, ou revient au baladeur.
+  void _showSearch(bool on) {
+    if (_searching != on) setState(() => _searching = on);
+    if (on) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _searchFocus.requestFocus());
+    } else {
+      _releaseSearchFocus();
+    }
   }
 
   void _setOpen(bool open) {
@@ -1156,7 +1226,8 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
   void _updateDrawerSnap() {
     final still = !_dragging && _open.isSettled && _lift.isSettled;
     // Vivant aussi pendant un échange : il défile, il change de taille.
-    final busy = _drawerLive || _phase != _Swap.none || _geoFrom != null;
+    // (Recherche : on tape et les résultats arrivent souris ailleurs.)
+    final busy = _drawerLive || _searching || _phase != _Swap.none || _geoFrom != null;
     _drawerSnap.allowSnapshotting = !(busy && still && _wantOpen);
     // Pendant l'échange (écran éteint, la prise à part), l'appareil n'est
     // qu'une photo : débranché, en vol, rebranché. Impeller repeindrait
@@ -1252,8 +1323,17 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
 
   KeyEventResult _onKey(FocusNode _, KeyEvent e) {
     if (e is! KeyDownEvent) return KeyEventResult.ignored;
+    // On tape dans la recherche : tout pour le champ (Retour arrière, T,
+    // Espace…), sauf Échap qui referme le tiroir.
+    if (typingInField() && e.logicalKey != LogicalKeyboardKey.escape) return KeyEventResult.ignored;
     // Débranché : Espace ne relance pas la musique dans le vide.
     if (_phase != _Swap.none && e.logicalKey == LogicalKeyboardKey.space) return KeyEventResult.handled;
+    if (e.logicalKey == LogicalKeyboardKey.keyF && HardwareKeyboard.instance.isControlPressed &&
+        widget.player.source.search != null) {
+      _showSearch(true);
+      _setOpen(true);
+      return KeyEventResult.handled;
+    }
     if (e.logicalKey == LogicalKeyboardKey.keyT) {
       _setOpen(!_wantOpen);
       return KeyEventResult.handled;
@@ -1284,7 +1364,10 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
   /// change, Flutter ne reconstruit rien d'autre.
   Widget _drawer(double width, bool right, Size layoutSize) {
     // (La langue aussi : noms des modèles et des teintes, mini-écrans.)
-    final key = (width, right, layoutSize, Lang.current, _model.id, _shown.values.map((m) => m.id).join(','));
+    final source = widget.player.source;
+    final search = source.search;
+    final key = (width, right, layoutSize, Lang.current, _model.id, _shown.values.map((m) => m.id).join(','),
+        _searching, widget.player.source, _drawerClosings);
     if (key != _drawerCacheKey) {
       _drawerCacheKey = key;
       if (_drawerSnap.allowSnapshotting) {
@@ -1322,6 +1405,19 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
           onFront: () => _setOpen(!_wantOpen),
           slotKeys: _slotKeys,
           layoutSize: layoutSize,
+          searching: _searching,
+          scrollReset: _drawerClosings,
+          searchPanel: search == null
+              ? null
+              : DrawerSearch(
+                  // Une par source : pas les résultats de l'autre.
+                  key: ObjectKey(widget.player.source),
+                  api: (search: search, details: source.details, saved: source.saved, save: source.save),
+                  focusNode: _searchFocus,
+                  reset: _drawerClosings,
+                  play: (list, start, {uri}) => widget.player.playTracks(list, start, uri: uri),
+                  playUri: widget.player.playUri,
+                ),
                 ),
               ),
             ),
@@ -1378,7 +1474,10 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
     const margin = 14.0;
     // La place libre est en pixels réels : réduite à l'échelle du tiroir [ds]
     // comme le reste, une petite fenêtre le laissait sur une seule colonne.
-    final drawerW = math.max(140.0 * ds, math.min((w * 0.5).clamp(230.0, 460.0) * ds, w - 2 * margin - device.width * 0.55 + _tuck));
+    var drawerW = math.max(140.0 * ds, math.min((w * 0.5).clamp(230.0, 460.0) * ds, w - 2 * margin - device.width * 0.55 + _tuck));
+    // Fenêtre flottante : le tiroir prend toute la place qu'elle lui garde
+    // (voir [_tightenLinuxWindow]), l'appareil restant entier.
+    if (_floating) drawerW = math.max(drawerW, math.min(_floatDrawerW(m, device.width, ds), w - 2 * margin - device.width + _tuck));
     final room = ((w - 2 * margin - drawerW + _tuck) / device.width).clamp(0.55, 1.0);
     final devW = device.width * room;
     final groupLeft = (w - (devW + drawerW - _tuck)) / 2;
@@ -1474,7 +1573,7 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
   /// Poignée cachée derrière un coin du haut de l'appareil [dev] : quand la
   /// souris approche de ce coin, elle glisse dehors ; cliquée ou tirée, le
   /// tiroir sort de ce côté. Tiroir ouvert, elle n'a plus lieu d'être.
-  Widget _handle(int side, Rect dev, double corner, double openC) {
+  Widget _handle(int side, Rect dev, double corner, double openC, {bool search = false}) {
     final peek = (side < 0 ? _peekL : _peekR).value;
     final k = _tabScale(dev);
     final width = 40.0 * k, height = 46.0 * k, reach = 22.0 * k;
@@ -1482,7 +1581,8 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
     // dessus de la poignée, et un peu en dessous.
     final zone = 60.0 * k, above = 24.0 * k, below = 4.0 * k;
     final out = peek * reach;
-    final top = dev.top + corner + 10 * k;
+    // Celle de la recherche, juste sous celle du tiroir.
+    final top = dev.top + corner + 10 * k + (search ? height + 6 * k : 0);
     return Positioned(
       left: side > 0 ? dev.right - width : dev.left - zone,
       top: top - above,
@@ -1496,9 +1596,12 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
           onExit: (_) => _setHoverSide(side, false),
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: () => _openSide(side),
+            onTap: () => _openSide(side, search: search),
             dragStartBehavior: DragStartBehavior.down,
-            onPanStart: (d) => _dragBeginSide(side, d),
+            onPanStart: (d) {
+              _showSearch(search);
+              _dragBeginSide(side, d);
+            },
             onPanUpdate: _dragUpdate,
             onPanEnd: _dragEnd,
             child: Stack(
@@ -1510,7 +1613,7 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
                   height: height,
                   child: Opacity(
                     opacity: (peek.clamp(0.0, 1.0) * (1 - openC)).toDouble(),
-                    child: CustomPaint(painter: _HandlePainter(side)),
+                    child: CustomPaint(painter: _HandlePainter(side, search: search)),
                   ),
                 ),
               ],
@@ -1571,8 +1674,9 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
             ),
           ),
         );
-    // Mêmes bornes verticales que [_handle].
-    return [region(top - 24 * k, top + 50 * k, _setHoverSide)];
+    // Mêmes bornes verticales que [_handle] (et celle de la recherche dessous).
+    final below = widget.player.source.search != null ? 52 * k : 0;
+    return [region(top - 24 * k, top + 50 * k + below, _setHoverSide)];
   }
 
   @override
@@ -1778,6 +1882,8 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
                 ),
                 // Les deux poignées, derrière les coins du haut.
                 for (final side in const [-1, 1]) _handle(side, dev, g.cornerRadius * scale * u, openC),
+                if (widget.player.source.search != null)
+                  for (final side in const [-1, 1]) _handle(side, dev, g.cornerRadius * scale * u, openC, search: true),
                 // Derrière les coins du bas, celles qui le redimensionnent.
                 for (final side in const [-1, 1]) _resizeGrip(side, dev, g.cornerRadius * scale * u, openC),
                 // Le tiroir, derrière l'appareil, d'où il émerge. Coupé au

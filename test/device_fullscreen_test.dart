@@ -6,6 +6,7 @@ import 'package:lecteur/core/player.dart';
 import 'package:lecteur/device/classic.dart';
 import 'package:lecteur/device/device.dart';
 import 'package:lecteur/device/nav.dart';
+import 'package:lecteur/device/shuffle.dart';
 import 'package:lecteur/device/vintage.dart';
 
 void main() {
@@ -241,7 +242,8 @@ void main() {
       expect(end.center.dy, closeTo(home.center.dy, 0.5));
     });
 
-    testWidgets('verrou mis, il ne se déplace plus', (tester) async {
+    for (final model in [const ClassicModel(), Shuffle2Model(shuffle2Colors.first)]) {
+    testWidgets('verrou mis, il ne se déplace plus (${model.id})', (tester) async {
       tester.view
         ..physicalSize = window
         ..devicePixelRatio = 1;
@@ -252,7 +254,7 @@ void main() {
         MaterialApp(
           home: Material(
             type: MaterialType.transparency,
-            child: DeviceStage(player: PlayerController.preview(), initial: const ClassicModel()),
+            child: DeviceStage(player: PlayerController.preview(), initial: model),
           ),
         ),
       );
@@ -268,6 +270,7 @@ void main() {
       await gesture.up();
       await settle(tester);
     });
+    }
 
     testWidgets('grande fenêtre : chaque modèle garde la taille qu\'il a dans sa propre fenêtre', (tester) async {
       tester.view

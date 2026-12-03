@@ -349,16 +349,13 @@ void main() {
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/gen5_art.png'));
     });
 
-    testWidgets('shuffle : l\'interrupteur passe de l\'aléatoire à l\'ordre', (tester) async {
+    testWidgets('shuffle : l\'interrupteur verrouille, la lecture reste aléatoire', (tester) async {
       final player = _player(index: 0);
       await _show(tester, DeviceStage(player: player, initial: Shuffle2Model(shuffle2Colors.first)));
       expect(player.forcedShuffle, isTrue);
       await tester.tap(find.byKey(const ValueKey('hold')));
       await _frames(tester);
-      expect(player.forcedShuffle, isFalse, reason: 'dans l\'ordre');
-      await tester.tap(find.byKey(const ValueKey('hold')));
-      await _frames(tester);
-      expect(player.forcedShuffle, isTrue); // (et la préférence est remise)
+      expect(player.forcedShuffle, isTrue); // (le verrou lui-même : device_fullscreen_test)
     });
 
     testWidgets('Réglages (Mini)', (tester) async {
