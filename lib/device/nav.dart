@@ -666,6 +666,16 @@ class DeviceNav extends ChangeNotifier {
     if (updateStatus != null) return; // déjà en train de télécharger
     if (!await prepareUpdate(onStep: notifyListeners)) {
       notifyListeners();
+      if (macNeedsMove()) {
+        // Elle ne peut pas se remplacer d'où elle est : on dit quoi faire.
+        _push(MenuPage(tr('Mise à jour'), () => [
+              MenuEntry(tr('Déplacez KliqPlayer')),
+              MenuEntry(tr('dans Applications,')),
+              MenuEntry(tr('puis relancez-le.')),
+              MenuEntry(tr('Télécharger à la main'), action: () => launchUrl(Uri.parse(releasesUrl))),
+            ]));
+        return;
+      }
       launchUrl(Uri.parse(releasesUrl));
       return;
     }

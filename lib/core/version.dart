@@ -7,7 +7,7 @@ import 'strings.dart';
 
 /// Version de l'appli, affichée dans Réglages › À propos. La même que dans
 /// pubspec.yaml (un test le vérifie).
-const appVersion = '1.9.7';
+const appVersion = '1.9.8';
 
 /// Page où télécharger la dernière version.
 const releasesUrl = 'https://github.com/Perzivalle/kliqplayer/releases/latest';
@@ -38,6 +38,27 @@ Future<void> checkForUpdate() async {
     final tag = (jsonDecode(res.body) as Map)['tag_name'];
     if (tag is String && isNewer(tag, appVersion)) newVersion = tag.replaceFirst('v', '');
   } catch (_) {}
+}
+
+/// macOS : l'appli tourne d'où elle ne peut pas se remplacer elle-même. Soit une
+/// copie temporaire en lecture seule (« translocation » : macOS lance ainsi une
+/// appli téléchargée, non signée, qu'on n'a pas déplacée), soit un dossier où
+/// l'on ne peut pas écrire (volume monté…). Il faut alors la mettre dans
+/// Applications.
+bool macNeedsMove() {
+  if (!Platform.isMacOS) return false;
+  final exe = Platform.resolvedExecutable;
+  if (exe.contains('/AppTranslocation/') || exe.startsWith('/private/var/folders/')) return true;
+  try {
+    // Le dossier qui contient KliqPlayer.app (…/KliqPlayer.app/Contents/MacOS/KliqPlayer).
+    final dir = File(exe).parent.parent.parent.parent;
+    final probe = File('${dir.path}/.kliqplayer-write-test');
+    probe.writeAsStringSync('');
+    probe.deleteSync();
+    return false;
+  } catch (_) {
+    return true;
+  }
 }
 
 /// Où en est la mise à jour, à droite de sa ligne (null : rien en cours).

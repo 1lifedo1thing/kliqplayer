@@ -347,8 +347,15 @@ mixin _ManagedWindow on State<DeviceStage> {
     // jusqu'en haut de l'écran (prise en haut), elle ne pouvait plus que descendre.
     // Pendant le déplacement, elle se resserre autour de l'appareil (l'écran pris
     // comme l'appareil lui-même) ; lâchée, elle repart jusqu'au bord.
-    final tight = windowFrameFor(_model, anchor, anchor,
+    // Du côté de la prise, la place de la prise elle-même et d'un bout de câble,
+    // où il s'efface en fondu (voir JackPainter.fade) au lieu d'être coupé net.
+    final k = anchor.width / _model.size.width;
+    final cable = (JackGeometry.bodyLength + JackGeometry.sleeveLength + 70) * k;
+    final fit = windowFrameFor(_model, anchor, anchor,
         drawerSide: _frameDrawer ? _side : 0, drawerRoom: _drawerRoom(anchor.width));
+    final tight = _model.jackOnTop
+        ? Rect.fromLTRB(fit.left, fit.top - cable, fit.right, fit.bottom)
+        : Rect.fromLTRB(fit.left, fit.top, fit.right, fit.bottom + cable);
     _setMacFrame(tight);
     _framePrev = _frame;
     _frame = tight;
