@@ -444,11 +444,7 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
       return;
     }
     final m = _model, pad = _devicePadding(s.width, s.height);
-    // Pas plus petit que la moitié de sa taille normale, comme sous Windows et macOS :
-    // trop rapetissée (Hyprland, fenêtre flottante, qui n'a pas de taille minimale),
-    // la fenêtre regrandit jusque-là.
-    final f = math.max(0.5 * _naturalFit(m),
-        math.min(_homeFit, math.min((s.width - pad.horizontal) / m.size.width, (s.height - pad.vertical) / m.size.height)));
+    final f = math.min(_homeFit, math.min((s.width - pad.horizontal) / m.size.width, (s.height - pad.vertical) / m.size.height));
     // Toujours de quoi sortir le tiroir à côté de l'appareil entier, comme
     // dans une tuile : la retailler à chaque ouverture laisse voir l'ancienne
     // image étirée (Flutter n'a que 100 ms pour en peindre une à la nouvelle
@@ -481,6 +477,7 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
   void _setFloating(bool on) {
     if (on == _floating || !mounted) return;
     setState(() => _floating = on);
+    _limitWindow(); // (Hyprland : taille minimale seulement en flottant)
     // La marge du câble vient de changer : la taille de la fenêtre flottante est à recalculer.
     _tightenKey = null;
     if (_tightenFor case final s?) _tightenLater(s);
@@ -1559,10 +1556,16 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
   /// (l'appareil y serait réduit à presque rien).
   void _limitWindow() {
     if (!_remember || !Platform.isLinux || _dragsInside) return;
-    // Hyprland, en tuile plus petite que ce minimum, écrase l'image pour la faire tenir.
-    if (_hyprland) return;
     try {
+      // Fixe pour chaque modèle (la moitié de sa fenêtre de départ), pas tirée de la
+      // taille du moment : le gestionnaire de fenêtres l'applique pendant qu'on tire.
       final min = _model.windowSize * 0.5;
+      // Hyprland, en tuile plus petite que ce minimum, écrase l'image pour la faire
+      // tenir : on ne la lui donne que pour une fenêtre flottante.
+      if (_hyprland && !_floating) {
+        WindowManager.instance.getCurrent()?.minimumSize = Size.zero.toNative();
+        return;
+      }
       // (Position libre : sans la place du câble, qui fait la moitié de la hauteur.)
       WindowManager.instance.getCurrent()?.minimumSize =
           (deviceFree.value ? Size(min.width, min.height / 2 + _model.margin.vertical) : min).toNative();
