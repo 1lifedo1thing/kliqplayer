@@ -343,25 +343,29 @@ mixin _ManagedWindow on State<DeviceStage> {
   void _beginWindowDrag() {
     final win = _win, anchor = _anchor;
     if (win == null || anchor == null) return;
-    // macOS ne laisse pas monter une fenêtre au-dessus de la barre des menus : allant
-    // jusqu'en haut de l'écran (prise en haut), elle ne pouvait plus que descendre.
-    // Pendant le déplacement, elle se resserre autour de l'appareil (l'écran pris
-    // comme l'appareil lui-même) ; lâchée, elle repart jusqu'au bord.
-    // Du côté de la prise, la place de la prise elle-même et d'un bout de câble,
-    // où il s'efface en fondu (voir JackPainter.fade) au lieu d'être coupé net.
-    final k = anchor.width / _model.size.width;
-    final cable = (JackGeometry.bodyLength + JackGeometry.sleeveLength + 70) * k;
-    final fit = windowFrameFor(_model, anchor, anchor,
-        drawerSide: _frameDrawer ? _side : 0, drawerRoom: _drawerRoom(anchor.width));
-    final tight = _model.jackOnTop
-        ? Rect.fromLTRB(fit.left, fit.top - cable, fit.right, fit.bottom)
-        : Rect.fromLTRB(fit.left, fit.top, fit.right, fit.bottom + cable);
-    _setMacFrame(tight);
-    _framePrev = _frame;
-    _frame = tight;
-    setState(() {});
-    // (Où elle sera : la demande n'est servie qu'au tour suivant.)
-    _dragFrom = tight.topLeft;
+    if (!_model.jackOnTop) {
+      // Prise en bas : rien ne retient la fenêtre vers le bas de l'écran, elle garde sa
+      // taille et le câble va toujours jusqu'au bord (son fondu suit la fenêtre).
+      _dragFrom = _windowRect().topLeft;
+    } else {
+      // macOS ne laisse pas monter une fenêtre au-dessus de la barre des menus : allant
+      // jusqu'en haut de l'écran (prise en haut), elle ne pouvait plus que descendre.
+      // Pendant le déplacement, elle se resserre autour de l'appareil (l'écran pris
+      // comme l'appareil lui-même) ; lâchée, elle repart jusqu'au bord.
+      // Au-dessus, la place de la prise elle-même et d'un bout de câble, où il
+      // s'efface en fondu (voir JackPainter.fade) au lieu d'être coupé net.
+      final k = anchor.width / _model.size.width;
+      final cable = (JackGeometry.bodyLength + JackGeometry.sleeveLength + 70) * k;
+      final fit = windowFrameFor(_model, anchor, anchor,
+          drawerSide: _frameDrawer ? _side : 0, drawerRoom: _drawerRoom(anchor.width));
+      final tight = Rect.fromLTRB(fit.left, fit.top - cable, fit.right, fit.bottom);
+      _setMacFrame(tight);
+      _framePrev = _frame;
+      _frame = tight;
+      setState(() {});
+      // (Où elle sera : la demande n'est servie qu'au tour suivant.)
+      _dragFrom = tight.topLeft;
+    }
     _dragAnchor = _anchor;
     _dragSettle?.cancel();
     _dragSettle = Timer(const Duration(milliseconds: 600), _endWindowDrag);
