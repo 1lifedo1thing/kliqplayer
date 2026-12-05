@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lecteur/core/library.dart';
 import 'package:lecteur/core/player.dart';
+import 'package:lecteur/core/settings.dart';
 import 'package:lecteur/device/classic.dart';
 import 'package:lecteur/device/drawer.dart';
 import 'package:lecteur/device/device.dart';
@@ -407,6 +408,8 @@ void main() {
     });
 
     testWidgets('écran éteint après 10 s', (tester) async {
+      Settings.setString('device.backlight', '10'); // toujours allumé par défaut
+      addTearDown(() => Settings.setString('device.backlight', '0'));
       await _show(tester, DeviceStage(player: _player(index: 0), initial: const ClassicModel()));
       await tester.pump(const Duration(seconds: 11));
       await _frames(tester);

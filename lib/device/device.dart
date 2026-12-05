@@ -244,31 +244,21 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
 
   /// Coin du bas dont la poignée est visible : -1 gauche, 1 droite, 0 aucun.
   int _nearGrip = 0;
-  int _resizing = 0;
-  double _resizeFrom = 1, _resizeDist = 1;
-  Offset _resizeCenter = Offset.zero;
 
-  void _resizeStart(int side, DragStartDetails d) {
-    final dev = _devLocal, box = _stageKey.currentContext?.findRenderObject();
-    if (dev == null || box is! RenderBox) return;
-    _resizeCenter = box.localToGlobal(dev.center);
-    _resizeDist = math.max(20, (d.globalPosition - _resizeCenter).distance);
-    _resizeFrom = _userScale;
-    setState(() => _resizing = side);
+  /// Un clic sur le « + » (coin du bas à droite) ou le « − » (à gauche) : 10 %
+  /// plus grand ou plus petit, autour de son centre.
+  void _resizeStep(int side) {
+    final f = side > 0 ? 1.1 : 1 / 1.1;
     if (Platform.isLinux && !_dragsInside && _remember) {
-      // Linux : sous Wayland, une appli ne peut pas se retailler elle-même ;
-      // le compositeur s'en charge, depuis ce coin, jusqu'au relâchement.
+      // Linux : il remplit sa fenêtre, c'est elle qui change de taille (sans effet en tuile).
       try {
-        WindowManager.instance.getCurrent()?.startResizing(side < 0 ? ResizeEdge.bottomLeft : ResizeEdge.bottomRight);
+        final view = WidgetsBinding.instance.platformDispatcher.views.first;
+        final now = view.physicalSize / view.devicePixelRatio;
+        _resizeLinuxWindow(now.width * f, now.height * f);
       } catch (_) {}
-      _resizing = 0;
+      return;
     }
-  }
-
-  void _resizeUpdate(DragUpdateDetails d) {
-    if (_resizing == 0) return;
-    final ratio = (d.globalPosition - _resizeCenter).distance / _resizeDist;
-    final next = (_resizeFrom * ratio).clamp(0.5, 1.8);
+    final next = (_userScale * f).clamp(0.5, _maxUserScale);
     setState(() => _userScale = next);
     final anchor = _anchor;
     if (_win != null && anchor != null) {
@@ -277,23 +267,17 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
       _frame = null;
       _applyFrame();
     }
+    if (_remember) Settings.setString(_sizeKey, next.toStringAsFixed(3));
     _kick();
   }
 
-  void _resizeEnd() {
-    if (_resizing == 0) return;
-    setState(() => _resizing = 0);
-    if (_remember) Settings.setString(_sizeKey, _userScale.toStringAsFixed(3));
-    _kick();
-  }
-
-  /// Poignée de redimensionnement, cachée derrière le coin du bas [side] de
-  /// l'appareil [dev] : même languette de métal que celles du tiroir, elle
-  /// glisse dehors quand la souris approche de ce coin.
+  /// Bouton « + » (à droite) ou « − » (à gauche), caché derrière le coin du bas
+  /// [side] de l'appareil [dev] : même languette de métal que celles du tiroir,
+  /// elle glisse dehors quand la souris approche de ce coin.
   Widget _resizeGrip(int side, Rect dev, double corner, double openC) {
     final k = _tabScale(dev);
     final width = 40.0 * k, height = 30.0 * k, reach = 22.0 * k;
-    final shown = _canResize && !_nav.locked && openC < 0.05 && _phase == _Swap.none && (_nearGrip == side || _resizing == side);
+    final shown = _canResize && !_nav.locked && openC < 0.05 && _phase == _Swap.none && _nearGrip == side;
     final hidden = side > 0 ? 0.0 : reach, out = side > 0 ? reach : 0.0;
     return Positioned(
       left: side > 0 ? dev.right - width : dev.left - reach,
@@ -315,14 +299,10 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
               // elle croit qu'on est parti et la languette rentre.)
               child: MouseRegion(
                 opaque: false,
-                cursor: side < 0 ? SystemMouseCursors.resizeUpRightDownLeft : SystemMouseCursors.resizeUpLeftDownRight,
+                cursor: SystemMouseCursors.click,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  dragStartBehavior: DragStartBehavior.down,
-                  onPanStart: (d) => _resizeStart(side, d),
-                  onPanUpdate: _resizeUpdate,
-                  onPanEnd: (_) => _resizeEnd(),
-                  onPanCancel: _resizeEnd,
+                  onTap: () => _resizeStep(side),
                   // Rentrée, même son ombre disparaît.
                   child: AnimatedOpacity(
                     opacity: shown ? 1 : 0,
@@ -1464,7 +1444,7 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
       return (
         device: device,
         cornerRadius: m.cornerRadius * f,
-        drawerW: _managedDrawerW(device.width) * ds,
+        drawerW: _managedDrawerW(device.width),
         room: 1.0,
         shiftRight: 0.0,
         shiftLeft: 0.0,
@@ -1848,8 +1828,7 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
             h,
             // (Tenu ou en train de revenir : là où on le voit.)
             dev.shift(back),
-            moving: _backHeld || !_backX.isSettled || !_backY.isSettled || _resizing != 0,
-            growing: _resizing != 0,
+            moving: _backHeld || !_backX.isSettled || !_backY.isSettled,
             whole: _wantOpen ||
                 open != 0 ||
                 _dragging ||

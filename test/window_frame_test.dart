@@ -43,4 +43,20 @@ void main() {
     final device = Rect.fromLTWH(800, -50, m.size.width, m.size.height);
     expect(windowFrameFor(m, device, screen).top, -50 - m.margin.top);
   });
+
+  test('plus grande que l\'écran (macOS) : rognée côté câble et côté tiroir, jamais côté appareil', () {
+    const mac = Rect.fromLTWH(0, 0, 1440, 900);
+    // Prise en haut : le haut (le câble) est rogné, le bas reste où il est.
+    final tall = capWindowFrame(const Rect.fromLTRB(300, 0, 900, 1200), mac, jackOnTop: true);
+    expect(tall, const Rect.fromLTRB(300, 300, 900, 1200));
+    // Tiroir à droite : rogné à droite.
+    final wide = capWindowFrame(const Rect.fromLTRB(100, 0, 1700, 800), mac, jackOnTop: true, drawerSide: 1);
+    expect(wide, const Rect.fromLTRB(100, 0, 1540, 800));
+    // Tiroir à gauche, prise en bas.
+    final both = capWindowFrame(const Rect.fromLTRB(-200, 50, 1400, 1100), mac, jackOnTop: false, drawerSide: -1);
+    expect(both, const Rect.fromLTRB(-40, 50, 1400, 950));
+    // Assez petite : inchangée.
+    const fits = Rect.fromLTRB(10, 20, 600, 880);
+    expect(capWindowFrame(fits, mac, jackOnTop: true), fits);
+  });
 }

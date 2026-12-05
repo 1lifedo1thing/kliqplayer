@@ -19,6 +19,26 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
 
+    // L'appli retaille sa fenêtre par ici, au tour suivant de la boucle (voir
+    // _setMacFrame) : retaillée pendant le code Dart, Flutter y attendait l'image
+    // à la nouvelle taille et son rendu plantait faute de surface.
+    // Arguments : zone de contenu [x, y, largeur, hauteur], origine en haut à
+    // gauche de l'écran principal (comme nativeapi).
+    FlutterMethodChannel(name: "lecteur/fenetre", binaryMessenger: flutterViewController.engine.binaryMessenger)
+      .setMethodCallHandler { [weak self] call, result in
+        guard call.method == "contentBounds", let a = call.arguments as? [Double], a.count == 4 else {
+          result(FlutterMethodNotImplemented)
+          return
+        }
+        result(nil)
+        DispatchQueue.main.async {
+          guard let self = self else { return }
+          let screenH = NSScreen.screens.first?.frame.height ?? 0
+          let content = NSRect(x: a[0], y: screenH - a[1] - a[3], width: a[2], height: a[3])
+          self.setFrame(self.frameRect(forContentRect: content), display: true)
+        }
+      }
+
     super.awakeFromNib()
   }
 

@@ -14,6 +14,39 @@ Rect? workAreaFor(Rect window, List<({Rect bounds, Rect work})> screens) {
   return work == screen.bounds ? Rect.fromLTRB(work.left, work.top, work.right, work.bottom - 1) : work;
 }
 
+/// macOS : la fenêtre à [r] (zone de contenu, origine en haut à gauche), par le
+/// code natif de l'appli (MainFlutterWindow.swift), au tour suivant de la boucle
+/// de macOS. Retaillée pendant notre code Dart (nativeapi), Flutter y attendait
+/// l'image à la nouvelle taille et son rendu plantait faute de surface.
+void _setMacFrame(Rect r) {
+  const MethodChannel('lecteur/fenetre')
+      .invokeMethod<void>('contentBounds', [r.left, r.top, r.width, r.height])
+      .catchError((Object _) {});
+}
+
+/// [frame] ramenée à la taille de [screen] (macOS) : une fenêtre plus grande que
+/// l'écran fait planter le rendu (Impeller n'a pas de surface à cette taille, dès
+/// l'image qui suit le redimensionnement). On rogne du côté du câble en hauteur,
+/// du côté du tiroir [drawerSide] en largeur (au milieu s'il est rangé).
+@visibleForTesting
+Rect capWindowFrame(Rect frame, Rect screen, {required bool jackOnTop, int drawerSide = 0}) {
+  var f = frame;
+  if (f.height > screen.height) {
+    f = jackOnTop
+        ? Rect.fromLTRB(f.left, f.bottom - screen.height, f.right, f.bottom)
+        : Rect.fromLTRB(f.left, f.top, f.right, f.top + screen.height);
+  }
+  final cut = f.width - screen.width;
+  if (cut > 0) {
+    f = drawerSide > 0
+        ? Rect.fromLTRB(f.left, f.top, f.right - cut, f.bottom)
+        : drawerSide < 0
+            ? Rect.fromLTRB(f.left + cut, f.top, f.right, f.bottom)
+            : Rect.fromLTRB(f.left + cut / 2, f.top, f.right - cut / 2, f.bottom);
+  }
+  return f;
+}
+
 /// Étend [window] à toute la zone de travail de son écran (Windows) : la
 /// fenêtre, transparente et sans bord, est la scène où le baladeur se déplace.
 Rect? fillWorkArea(Window window) {
@@ -164,6 +197,7 @@ mixin _ManagedWindow on State<DeviceStage> {
 
   /// Taille choisie avec les poignées des coins du bas.
   double get _userScale;
+  set _userScale(double value);
 
   // --- Fenêtre réglée par l'appli (Windows, macOS) ---------------------------
   //
@@ -207,9 +241,28 @@ mixin _ManagedWindow on State<DeviceStage> {
   static bool _near(Rect a, Rect b) =>
       (a.left - b.left).abs() < 0.5 && (a.top - b.top).abs() < 0.5 && (a.right - b.right).abs() < 0.5 && (a.bottom - b.bottom).abs() < 0.5;
 
+  /// Taille choisie la plus grande : sur macOS, l'appareil et ses marges tiennent
+  /// dans la hauteur de son écran.
+  double get _maxUserScale {
+    if (_win == null) return 1.8;
+    try {
+      final screen = _screenOf(_anchor ?? _windowRect());
+      return math.max(0.5, math.min(1.8, (screen.height - _model.margin.vertical) / _model.size.height));
+    } catch (_) {
+      return 1.8;
+    }
+  }
+
   /// Largeur du tiroir quand la fenêtre lui fait la place : à la mesure de
   /// l'appareil, comme dans une grande fenêtre.
-  double _managedDrawerW(double deviceW) => (deviceW * 1.3).clamp(230.0, 460.0);
+  /// (Compté sur l'appareil à sa taille d'origine, puis réduit avec lui comme tout
+  /// le tiroir : compté sur l'appareil réduit, un petit baladeur le réduisait
+  /// deux fois, et la recherche n'y tenait plus.)
+  double _managedDrawerW(double deviceW) {
+    final m = _model;
+    final ds = _DeviceStageState._drawerScaleFor(m, deviceW * m.size.height / m.size.width);
+    return (deviceW / ds * 1.3).clamp(230.0, 460.0) * ds;
+  }
 
   /// Ce que la fenêtre ajoute à côté de l'appareil pour le tiroir ouvert.
   double _drawerRoom(double deviceW) => _managedDrawerW(deviceW) - _DeviceStageState._tuck + 18;
@@ -249,12 +302,11 @@ mixin _ManagedWindow on State<DeviceStage> {
       final other = Rect.fromCenter(center: anchor.center, width: incoming.size.width, height: incoming.size.height);
       frame = frame.expandToInclude(_frameFor(incoming, other));
     }
+    frame = capWindowFrame(frame, _screenOf(anchor), jackOnTop: _model.jackOnTop, drawerSide: _frameDrawer ? _side : 0);
     if (_frame != null && _near(_frame!, frame)) return;
     _framePrev = _frame;
     _frame = frame;
-    try {
-      win.contentBounds = frame.toNative();
-    } catch (_) {}
+    _setMacFrame(frame);
     setState(() {});
   }
 
@@ -266,12 +318,17 @@ mixin _ManagedWindow on State<DeviceStage> {
     final g = _geoShown;
     if (g == null) return;
     final origin = _windowRect().topLeft;
+    _userScale = math.min(_userScale, _maxUserScale); // (retenue d'avant le plafond, ou d'un écran plus grand)
     // À sa vraie taille : la fenêtre va se faire à sa mesure.
     // (À la taille choisie avec les poignées des coins du bas.)
     _anchor = Rect.fromCenter(
         center: g.device.center + origin, width: _model.size.width * _userScale, height: _model.size.height * _userScale);
     win.addListener((e) {
-      if (e is WindowMovedEvent && _dragFrom != null && mounted) {
+      // (Pas avant qu'elle ait pris sa taille de déplacement : l'ancienne place
+      // compterait comme un déplacement.)
+      final f = _frame;
+      final sized = f == null || ((_windowRect().width - f.width).abs() < 1 && (_windowRect().height - f.height).abs() < 1);
+      if (e is WindowMovedEvent && _dragFrom != null && mounted && sized) {
         // L'appareil suit la fenêtre qu'on déplace.
         // (La zone de contenu, comme [_dragFrom] : pas le cadre de la fenêtre.)
         _anchor = _dragAnchor!.shift(_windowRect().topLeft - _dragFrom!);
@@ -284,8 +341,20 @@ mixin _ManagedWindow on State<DeviceStage> {
 
   /// On attrape l'appareil pour déplacer la fenêtre.
   void _beginWindowDrag() {
-    if (_win == null || _anchor == null) return;
-    _dragFrom = _windowRect().topLeft;
+    final win = _win, anchor = _anchor;
+    if (win == null || anchor == null) return;
+    // macOS ne laisse pas monter une fenêtre au-dessus de la barre des menus : allant
+    // jusqu'en haut de l'écran (prise en haut), elle ne pouvait plus que descendre.
+    // Pendant le déplacement, elle se resserre autour de l'appareil (l'écran pris
+    // comme l'appareil lui-même) ; lâchée, elle repart jusqu'au bord.
+    final tight = windowFrameFor(_model, anchor, anchor,
+        drawerSide: _frameDrawer ? _side : 0, drawerRoom: _drawerRoom(anchor.width));
+    _setMacFrame(tight);
+    _framePrev = _frame;
+    _frame = tight;
+    setState(() {});
+    // (Où elle sera : la demande n'est servie qu'au tour suivant.)
+    _dragFrom = tight.topLeft;
     _dragAnchor = _anchor;
     _dragSettle?.cancel();
     _dragSettle = Timer(const Duration(milliseconds: 600), _endWindowDrag);
@@ -579,9 +648,7 @@ mixin _ManagedWindow on State<DeviceStage> {
   /// Découpe la fenêtre ([w] × [h]) : entière si [whole], sinon autour de
   /// l'appareil (en [dev] à l'écran, avec ses poignées et son ombre) et de
   /// son câble, jusqu'au bord.
-  /// [growing] : on le redimensionne ; la découpe prend de l'avance tout
-  /// autour, l'image suivante (plus grande) ne doit pas être rognée.
-  void _shapeWindow(double w, double h, Rect dev, {required bool whole, bool moving = false, bool growing = false}) {
+  void _shapeWindow(double w, double h, Rect dev, {required bool whole, bool moving = false}) {
     final win = _full;
     if (win == null) return;
     final size = Size(w, h);
@@ -609,7 +676,6 @@ mixin _ManagedWindow on State<DeviceStage> {
     // ses dernières positions (l'image encore à l'écran n'est pas rognée)
     // et celle où il sera à l'image suivante.
     final spots = <Rect>[dev];
-    if (growing) spots.add(Rect.fromCenter(center: dev.center, width: dev.width * 1.4, height: dev.height * 1.4));
     if (moving) {
       if (_trail.isNotEmpty) spots.add(dev.shift((dev.topLeft - _trail.last.topLeft) * 2));
       spots.addAll(_trail);

@@ -292,7 +292,7 @@ class DeviceNav extends ChangeNotifier {
   DeviceNav(this.player, {required this.look, bool? welcome}) : coverFlow = look.coverFlow {
     // Premier lancement : la langue, puis les touches, avant le menu principal.
     stack = [welcome ?? (!JsonStore.inTest && Settings.getString('welcome') == null) ? _welcome() : _root()];
-    backlight = int.tryParse(Settings.getString('device.backlight') ?? '') ?? 10;
+    backlight = int.tryParse(Settings.getString('device.backlight') ?? '') ?? 0;
     keys = KeyLayout.load();
     WheelClick.instance.enabled = Settings.getString('device.clicker') != 'off';
     WheelClick.instance.pitch =
@@ -368,7 +368,7 @@ class DeviceNav extends ChangeNotifier {
   // --- Rétroéclairage ----------------------------------------------------------
 
   /// Secondes avant que l'écran s'éteigne (0 : toujours allumé).
-  int backlight = 10;
+  int backlight = 0;
 
   DateTime lastInput = clock.now();
 
