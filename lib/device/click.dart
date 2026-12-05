@@ -32,7 +32,7 @@ class WheelClick {
   int? preview;
 
   /// Volume du clic, de 0 à 1.
-  double volume = 0.55;
+  double volume = 0.3;
 
   /// Réglages › Clic : sans, la molette tourne en silence.
   bool enabled = true;

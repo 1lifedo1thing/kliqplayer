@@ -293,7 +293,7 @@ void main() {
       expect(tester.getRect(find.byType(DeviceBody)).height, closeTo(552, 0.5));
     });
 
-    testWidgets('position libre : le « + » et le « − » des coins du bas agrandissent et rapetissent le baladeur', (tester) async {
+    testWidgets('position libre : les poignées des coins du bas agrandissent et rapetissent le baladeur', (tester) async {
       tester.view
         ..physicalSize = window
         ..devicePixelRatio = 1;
@@ -326,37 +326,33 @@ void main() {
         return Offset(side > 0 ? dev.right + 11 * k : dev.left - 11 * k, dev.bottom - corner - 25 * k);
       }
 
-      // Le pointeur approche du coin du bas à droite : son « + » sort ; un clic, 10 % plus grand.
+      // Le pointeur approche du coin du bas à droite : sa poignée sort ; on la tire en biais.
       final grip = tab(home, 1);
       await mouse.moveTo(grip - const Offset(20, 0));
       await settle(tester);
       await mouse.moveTo(grip);
       await tester.pump(const Duration(milliseconds: 200));
       await mouse.down(grip);
+      await mouse.moveBy(const Offset(-30, -30));
+      await mouse.moveBy(const Offset(-60, -60));
       await mouse.up();
       await settle(tester);
-      final bigger = tester.getRect(find.byType(DeviceBody));
-      expect(bigger.height, closeTo(home.height * 1.1, 1), reason: '« + » : 10 % plus grand');
-      expect(bigger.center.dx, closeTo(home.center.dx, 1), reason: 'autour de son centre');
+      final smaller = tester.getRect(find.byType(DeviceBody));
+      expect(smaller.height, lessThan(home.height * 0.9), reason: 'tirée vers l\'intérieur : plus petit');
+      expect(smaller.center.dx, closeTo(home.center.dx, 1), reason: 'autour de son centre');
 
-      // Le « − » du coin du bas à gauche, deux fois : plus petit qu'au départ.
-      final left = tab(bigger, -1);
+      // Le coin du bas à gauche, tiré vers l'extérieur : il regrandit.
+      final left = tab(smaller, -1);
       await mouse.moveTo(left + const Offset(20, 0));
       await settle(tester);
       await mouse.moveTo(left);
       await tester.pump(const Duration(milliseconds: 200));
       await mouse.down(left);
+      await mouse.moveBy(const Offset(-20, 20));
+      await mouse.moveBy(const Offset(-40, 40));
       await mouse.up();
       await settle(tester);
-      expect(tester.getRect(find.byType(DeviceBody)).height, closeTo(home.height, 1));
-      // (Il a rapetissé : son « − » s'est déplacé avec son coin.)
-      final again = tab(tester.getRect(find.byType(DeviceBody)), -1);
-      await mouse.moveTo(again);
-      await tester.pump(const Duration(milliseconds: 200));
-      await mouse.down(again);
-      await mouse.up();
-      await settle(tester);
-      expect(tester.getRect(find.byType(DeviceBody)).height, closeTo(home.height / 1.1, 1));
+      expect(tester.getRect(find.byType(DeviceBody)).height, greaterThan(smaller.height * 1.1));
     });
   });
 }

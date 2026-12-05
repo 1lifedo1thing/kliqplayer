@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lecteur/core/library.dart';
 import 'package:lecteur/core/source.dart' show SearchKind;
+import 'package:lecteur/core/strings.dart';
 import 'package:lecteur/device/search.dart';
 
 Track _t(String id, String title, [String artist = '']) => Track(id: id, title: title, artist: artist, album: '');
@@ -156,5 +157,33 @@ void main() {
     expect(topResult('daf', r)?.$2, SearchKind.artist);
     expect(topResult('harder', r), (r[SearchKind.track]![0], SearchKind.track));
     expect(topResult('x', const {}), isNull);
+  });
+
+  testWidgets('à sa largeur minimale, les trois pilules tiennent en entier, dans chaque langue', (tester) async {
+    final before = Lang.current;
+    addTearDown(() => Lang.current = before);
+    for (final lang in Lang.values) {
+      Lang.current = lang;
+      final fake = _Fake();
+      final focus = FocusNode();
+      addTearDown(focus.dispose);
+      final w = DrawerSearch.minWidth();
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: w,
+              height: 400,
+              child: DrawerSearch(api: fake.api, focusNode: focus, play: (_, _, {uri}) {}, playUri: (_) {}),
+            ),
+          ),
+        ),
+      ));
+      await tester.pump();
+      for (final label in [tr('Titres'), tr('Artistes'), tr('Albums')]) {
+        expect(tester.getRect(find.text(label)).right, lessThanOrEqualTo(w - 10), reason: '$lang : « $label » coupée');
+      }
+    }
   });
 }

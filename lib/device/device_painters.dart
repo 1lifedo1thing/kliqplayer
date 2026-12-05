@@ -116,8 +116,8 @@ class _HandlePainter extends CustomPainter {
   /// Une loupe gravée (poignée de la recherche, sous celle du tiroir).
   final bool search;
 
-  /// Un « + » (à droite) ou un « − » (à gauche) gravé : bouton qui agrandit ou
-  /// rapetisse, aux coins du bas.
+  /// Une double flèche en biais gravée (poignée qui redimensionne, aux coins
+  /// du bas).
   final bool resize;
 
   /// 1 : elle dépasse à droite ; -1 : à gauche.
@@ -170,21 +170,22 @@ class _HandlePainter extends CustomPainter {
         ),
     );
     if (resize || search) {
-      // « + » ou « − » (ou loupe) : même gravure que le chevron.
-      final c = Offset(size.width - 12, size.height / 2), a = 5.0;
+      // Double flèche en biais, vers le coin (ou loupe) : même gravure que le chevron.
+      final c = Offset(size.width - 12, size.height / 2), a = 5.0, h = 3.2;
       final path = search
           ? (Path()
             ..addOval(Rect.fromCircle(center: c - const Offset(1.5, 1.5), radius: 4))
             ..moveTo(c.dx + 1.5, c.dy + 1.5)
             ..lineTo(c.dx + 5, c.dy + 5))
           : (Path()
-            ..moveTo(c.dx - a, c.dy)
-            ..lineTo(c.dx + a, c.dy));
-      if (resize && side > 0) {
-        path
-          ..moveTo(c.dx, c.dy - a)
-          ..lineTo(c.dx, c.dy + a);
-      }
+            ..moveTo(c.dx - a, c.dy - a)
+            ..lineTo(c.dx + a, c.dy + a)
+            ..moveTo(c.dx - a, c.dy - a + h)
+            ..lineTo(c.dx - a, c.dy - a)
+            ..lineTo(c.dx - a + h, c.dy - a)
+            ..moveTo(c.dx + a - h, c.dy + a)
+            ..lineTo(c.dx + a, c.dy + a)
+            ..lineTo(c.dx + a, c.dy + a - h));
       Paint stroke() => Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.8

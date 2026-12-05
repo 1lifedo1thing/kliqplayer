@@ -244,21 +244,31 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
 
   /// Coin du bas dont la poignée est visible : -1 gauche, 1 droite, 0 aucun.
   int _nearGrip = 0;
+  int _resizing = 0;
+  double _resizeFrom = 1, _resizeDist = 1;
+  Offset _resizeCenter = Offset.zero;
 
-  /// Un clic sur le « + » (coin du bas à droite) ou le « − » (à gauche) : 10 %
-  /// plus grand ou plus petit, autour de son centre.
-  void _resizeStep(int side) {
-    final f = side > 0 ? 1.1 : 1 / 1.1;
+  void _resizeStart(int side, DragStartDetails d) {
+    final dev = _devLocal, box = _stageKey.currentContext?.findRenderObject();
+    if (dev == null || box is! RenderBox) return;
+    _resizeCenter = box.localToGlobal(dev.center);
+    _resizeDist = math.max(20, (d.globalPosition - _resizeCenter).distance);
+    _resizeFrom = _userScale;
+    setState(() => _resizing = side);
     if (Platform.isLinux && !_dragsInside && _remember) {
-      // Linux : il remplit sa fenêtre, c'est elle qui change de taille (sans effet en tuile).
+      // Linux : sous Wayland, une appli ne peut pas se retailler elle-même ;
+      // le compositeur s'en charge, depuis ce coin, jusqu'au relâchement.
       try {
-        final view = WidgetsBinding.instance.platformDispatcher.views.first;
-        final now = view.physicalSize / view.devicePixelRatio;
-        _resizeLinuxWindow(now.width * f, now.height * f);
+        WindowManager.instance.getCurrent()?.startResizing(side < 0 ? ResizeEdge.bottomLeft : ResizeEdge.bottomRight);
       } catch (_) {}
-      return;
+      _resizing = 0;
     }
-    final next = (_userScale * f).clamp(0.5, _maxUserScale);
+  }
+
+  void _resizeUpdate(DragUpdateDetails d) {
+    if (_resizing == 0) return;
+    final ratio = (d.globalPosition - _resizeCenter).distance / _resizeDist;
+    final next = (_resizeFrom * ratio).clamp(0.5, _maxUserScale);
     setState(() => _userScale = next);
     final anchor = _anchor;
     if (_win != null && anchor != null) {
@@ -267,17 +277,23 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
       _frame = null;
       _applyFrame();
     }
-    if (_remember) Settings.setString(_sizeKey, next.toStringAsFixed(3));
     _kick();
   }
 
-  /// Bouton « + » (à droite) ou « − » (à gauche), caché derrière le coin du bas
-  /// [side] de l'appareil [dev] : même languette de métal que celles du tiroir,
-  /// elle glisse dehors quand la souris approche de ce coin.
+  void _resizeEnd() {
+    if (_resizing == 0) return;
+    setState(() => _resizing = 0);
+    if (_remember) Settings.setString(_sizeKey, _userScale.toStringAsFixed(3));
+    _kick();
+  }
+
+  /// Poignée de redimensionnement, cachée derrière le coin du bas [side] de
+  /// l'appareil [dev] : même languette de métal que celles du tiroir, elle
+  /// glisse dehors quand la souris approche de ce coin.
   Widget _resizeGrip(int side, Rect dev, double corner, double openC) {
     final k = _tabScale(dev);
     final width = 40.0 * k, height = 30.0 * k, reach = 22.0 * k;
-    final shown = _canResize && !_nav.locked && openC < 0.05 && _phase == _Swap.none && _nearGrip == side;
+    final shown = _canResize && !_nav.locked && openC < 0.05 && _phase == _Swap.none && (_nearGrip == side || _resizing == side);
     final hidden = side > 0 ? 0.0 : reach, out = side > 0 ? reach : 0.0;
     return Positioned(
       left: side > 0 ? dev.right - width : dev.left - reach,
@@ -299,10 +315,14 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
               // elle croit qu'on est parti et la languette rentre.)
               child: MouseRegion(
                 opaque: false,
-                cursor: SystemMouseCursors.click,
+                cursor: side < 0 ? SystemMouseCursors.resizeUpRightDownLeft : SystemMouseCursors.resizeUpLeftDownRight,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: () => _resizeStep(side),
+                  dragStartBehavior: DragStartBehavior.down,
+                  onPanStart: (d) => _resizeStart(side, d),
+                  onPanUpdate: _resizeUpdate,
+                  onPanEnd: (_) => _resizeEnd(),
+                  onPanCancel: _resizeEnd,
                   // Rentrée, même son ombre disparaît.
                   child: AnimatedOpacity(
                     opacity: shown ? 1 : 0,
@@ -424,7 +444,11 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
       return;
     }
     final m = _model, pad = _devicePadding(s.width, s.height);
-    final f = math.min(_homeFit, math.min((s.width - pad.horizontal) / m.size.width, (s.height - pad.vertical) / m.size.height));
+    // Pas plus petit que la moitié de sa taille normale, comme sous Windows et macOS :
+    // trop rapetissée (Hyprland, fenêtre flottante, qui n'a pas de taille minimale),
+    // la fenêtre regrandit jusque-là.
+    final f = math.max(0.5 * _naturalFit(m),
+        math.min(_homeFit, math.min((s.width - pad.horizontal) / m.size.width, (s.height - pad.vertical) / m.size.height)));
     // Toujours de quoi sortir le tiroir à côté de l'appareil entier, comme
     // dans une tuile : la retailler à chaque ouverture laisse voir l'ancienne
     // image étirée (Flutter n'a que 100 ms pour en peindre une à la nouvelle
@@ -1425,6 +1449,15 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
   /// Mise en place pour une fenêtre [w] × [h] : où est l'appareil au repos,
   /// la largeur du tiroir, et de combien l'appareil rétrécit et s'écarte
   /// (à droite ou à gauche) quand le tiroir est ouvert.
+  /// Échelle du tiroir [ds], réduite s'il le faut pour qu'à [drawerW] (à l'écran)
+  /// il soit disposé assez large pour la recherche et ses trois pilules : à
+  /// l'étroit, il est affiché plus petit, jamais coupé.
+  double _fitDrawer(double ds, double drawerW) {
+    if (widget.player.source.search == null) return ds;
+    // (Le bout caché derrière l'appareil, [_tuck], se compte en pixels d'écran.)
+    return math.min(ds, (drawerW - _tuck) / (DrawerSearch.minWidth() + drawerFront));
+  }
+
   _Geo _geometry(double w, double h) {
     // Comme la mise en page de l'appareil : centré, marges, réduit pour
     // tenir (jamais agrandi).
@@ -1449,7 +1482,7 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
         shiftRight: 0.0,
         shiftLeft: 0.0,
         drawerHeight: shown * 0.9,
-        drawerScale: ds,
+        drawerScale: _fitDrawer(ds, _managedDrawerW(device.width)),
       );
     }
     // L'appareil (réduit jusqu'à 55 %) et le tiroir doivent tenir côte à
@@ -1479,7 +1512,7 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
       // À la mesure de l'appareil une fois rétréci pour lui : jamais plus haut
       // (sauf un tout petit, un shuffle : il y serait trop court pour servir).
       drawerHeight: math.max(shown * room, math.min(shown, 180.0)) * 0.9,
-      drawerScale: ds,
+      drawerScale: _fitDrawer(ds, drawerW),
     );
   }
 
@@ -1828,7 +1861,8 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
             h,
             // (Tenu ou en train de revenir : là où on le voit.)
             dev.shift(back),
-            moving: _backHeld || !_backX.isSettled || !_backY.isSettled,
+            moving: _backHeld || !_backX.isSettled || !_backY.isSettled || _resizing != 0,
+            growing: _resizing != 0,
             whole: _wantOpen ||
                 open != 0 ||
                 _dragging ||
@@ -1896,7 +1930,7 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
                                 width: drawerW / g.drawerScale + 2 * _shadowPad,
                                 height: g.drawerHeight / g.drawerScale + 2 * _shadowPad,
                                 child: _drawer(
-                                  target.drawerW / target.drawerScale - _tuck,
+                                  (target.drawerW - _tuck) / target.drawerScale, // (le bout caché, [_tuck], en pixels d'écran)
                                   right,
                                   Size(target.drawerW, target.drawerHeight) / target.drawerScale,
                                 ),

@@ -90,6 +90,23 @@ class DrawerSearch extends StatefulWidget {
 
   @override
   State<DrawerSearch> createState() => _DrawerSearchState();
+
+  /// Largeur où tiennent le champ et les trois pilules, dans la langue choisie :
+  /// le tiroir n'est jamais disposé plus étroit (il rapetisse plutôt).
+  static double minWidth() => _minWidth[Lang.current] ??= () {
+        var w = 2 * 10.0 + 4; // marges du panneau, et un peu de jeu
+        for (final k in SearchKind.values) {
+          final t = TextPainter(
+              text: TextSpan(text: _DrawerSearchState._label(k), style: _DrawerSearchState._text),
+              textDirection: TextDirection.ltr,
+              textScaler: TextScaler.noScaling)
+            ..layout();
+          w += t.width + 2 * 12 + 6; // marges de la pilule, écart avec la suivante
+          t.dispose();
+        }
+        return w.ceilToDouble();
+      }();
+  static final _minWidth = <Lang, double>{};
 }
 
 /// Une page ouverte depuis la recherche : un artiste ou un album, et son contenu.
