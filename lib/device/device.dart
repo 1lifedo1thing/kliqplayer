@@ -477,6 +477,9 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
   void _setFloating(bool on) {
     if (on == _floating || !mounted) return;
     setState(() => _floating = on);
+    // La marge du câble vient de changer : la taille de la fenêtre flottante est à recalculer.
+    _tightenKey = null;
+    if (_tightenFor case final s?) _tightenLater(s);
   }
   static final _hyprland = Platform.isLinux && Platform.environment['HYPRLAND_INSTANCE_SIGNATURE'] != null;
 
@@ -1506,9 +1509,11 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
     final managed = _managedPadding(w, h);
     if (managed != null) return managed;
     final m = _model, room = _cableRoom(h);
-    // Linux : la place du câble des deux côtés, pour que tous les modèles
-    // tombent au même endroit, prise en haut ou en bas.
-    if (_remember && Platform.isLinux) {
+    // Linux, fenêtre flottante : la place du câble des deux côtés, pour que
+    // tous les modèles tombent au même endroit, prise en haut ou en bas.
+    // En tuile (Hyprland), la fenêtre ne change pas de taille : seulement du
+    // côté de la prise, le baladeur en est d'autant plus grand.
+    if (_remember && Platform.isLinux && (_floating || !_hyprland)) {
       return m.margin.copyWith(top: math.max(m.margin.top, room), bottom: math.max(m.margin.bottom, room));
     }
     return m.jackOnTop
@@ -1562,7 +1567,8 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
   double _cableRoom(double h) => _full != null
       ? math.min(h * 0.2, 110)
       : _remember && Platform.isLinux
-          ? (deviceFree.value ? 0 : h * 0.25)
+          // En tuile (Hyprland), moins : la place va au baladeur, que la tuile ne laisse pas grandir.
+          ? (deviceFree.value ? 0 : h * (_hyprland && !_floating ? 0.15 : 0.25))
           : h * 0.2;
 
   /// Taille des poignées (tiroir, déplacement) : elles suivent l'appareil quand
