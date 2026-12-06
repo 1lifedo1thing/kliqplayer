@@ -707,17 +707,6 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
   /// Le même éclat, adouci, pour les boutons rétroéclairés (3e génération).
   late final _lit = ValueNotifier(_glow);
 
-  /// macOS, prise en haut : la prise s'efface en fondu pendant qu'on déplace le
-  /// baladeur (voir JackPainter.cut), de 0 à 1.
-  double _cut = 0;
-  bool get _cutWanted => _win != null && _dragFrom != null && _model.jackOnTop;
-
-  void _stepCut(double dt) {
-    final target = _cutWanted ? 1.0 : 0.0;
-    if (_cut < target) _cut = math.min(target, _cut + dt / 0.3);
-    if (_cut > target) _cut = math.max(target, _cut - dt / 0.3);
-  }
-
   void _stepGlow(double dt) {
     final target = _focused ? 1.0 : 0.0;
     if (_glow < target) _glow = math.min(target, _glow + dt / _glowTime);
@@ -800,7 +789,6 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
     super.dispose();
   }
 
-  @override
   void _kick() {
     if (!_ticker.isActive) {
       _last = Duration.zero;
@@ -866,7 +854,6 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
     }
     _stepSway(dt);
     _stepGlow(dt);
-    _stepCut(dt);
     if (!_wantOpen) _releaseSearchFocus();
     _updateDrawerSnap();
     setState(() {});
@@ -879,7 +866,6 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
         (_backHeld || (_backX.isSettled && _backY.isSettled)) &&
         _swaySettled &&
         _glow == (_focused ? 1 : 0) &&
-        _cut == (_cutWanted ? 1 : 0) &&
         _geoFrom == null &&
         _plug.isSettled) {
       _ticker.stop();
@@ -1159,7 +1145,9 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
       shiftY: _backY.value,
       glow: Curves.easeInOut.transform(_glow),
       fade: _dragsInside ? 0 : stage.size.height * 0.22,
-      cut: Curves.easeInOut.transform(_cut),
+      // macOS, prise en haut : la fenêtre s'arrête au-dessus de la prise (la barre des
+      // menus l'empêche de monter jusqu'au bord), le câble s'y efface toujours.
+      cut: _win != null && _model.jackOnTop ? 1 : 0,
     );
   }
 
@@ -1553,7 +1541,9 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
   /// écran (Windows) rien ne le borne : il prend celle qu'il a dans sa propre
   /// fenêtre (Linux), où les grands modèles sont réduits pour tenir. Les
   /// modèles gardent ainsi entre eux les mêmes proportions partout.
-  double get _homeFit => _dragsInside ? _naturalFit(_model) : 1;
+  // (macOS : la fenêtre suit la taille choisie aux poignées, au-delà de 1 aussi ;
+  // plafonné à 1, l'appareil restait au milieu d'une fenêtre trop grande.)
+  double get _homeFit => _dragsInside ? _naturalFit(_model) : _win != null ? math.max(1, _userScale) : 1;
 
   /// Part de sa taille dessinée qu'a l'appareil [m] dans sa fenêtre de départ
   /// ([DeviceModel.windowSize]) : sa taille « normale » à l'écran.

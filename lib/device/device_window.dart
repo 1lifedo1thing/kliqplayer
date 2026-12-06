@@ -199,9 +199,6 @@ mixin _ManagedWindow on State<DeviceStage> {
   double get _userScale;
   set _userScale(double value);
 
-  /// Relance l'animation de la scène.
-  void _kick();
-
   // --- Fenêtre réglée par l'appli (Windows, macOS) ---------------------------
   //
   // Sous Windows et macOS, l'appli place et taille elle-même sa fenêtre
@@ -285,13 +282,16 @@ mixin _ManagedWindow on State<DeviceStage> {
 
   /// Limites voulues pour la fenêtre, l'appareil [model] étant en [device]
   /// à l'écran.
-  Rect _frameFor(DeviceModel model, Rect device) => windowFrameFor(
-        model,
-        device,
-        _screenOf(device),
-        drawerSide: _frameDrawer ? _side : 0,
-        drawerRoom: _drawerRoom(device.width),
-      );
+  Rect _frameFor(DeviceModel model, Rect device) {
+    final fit = windowFrameFor(model, device, _screenOf(device),
+        drawerSide: _frameDrawer ? _side : 0, drawerRoom: _drawerRoom(device.width));
+    if (!model.jackOnTop) return fit;
+    // Prise en haut : macOS ne laisse pas monter une fenêtre au-dessus de la barre des
+    // menus ; allant jusqu'en haut de l'écran, elle ne pouvait plus que descendre.
+    // Elle s'arrête donc juste au-dessus de la prise, effacée en fondu (JackPainter.cut).
+    final room = (JackGeometry.bodyLength + 12) * device.width / model.size.width;
+    return Rect.fromLTRB(fit.left, device.top - room, fit.right, fit.bottom);
+  }
 
   /// Ajuste la fenêtre : autour de l'appareil en main (et, pendant un
   /// échange, aussi autour du nouveau, centré au même endroit).
@@ -346,31 +346,9 @@ mixin _ManagedWindow on State<DeviceStage> {
   void _beginWindowDrag() {
     final win = _win, anchor = _anchor;
     if (win == null || anchor == null) return;
-    if (!_model.jackOnTop) {
-      // Prise en bas : rien ne retient la fenêtre vers le bas de l'écran, elle garde sa
-      // taille et le câble va toujours jusqu'au bord (son fondu suit la fenêtre).
-      _dragFrom = _windowRect().topLeft;
-    } else {
-      // macOS ne laisse pas monter une fenêtre au-dessus de la barre des menus : allant
-      // jusqu'en haut de l'écran (prise en haut), elle ne pouvait plus que descendre.
-      // Pendant le déplacement, elle se resserre autour de l'appareil (l'écran pris
-      // comme l'appareil lui-même) ; lâchée, elle repart jusqu'au bord.
-      // Au-dessus, la place de la prise elle-même et d'un bout de câble, où il
-      // s'efface en fondu (voir JackPainter.fade) au lieu d'être coupé net.
-      final k = anchor.width / _model.size.width;
-      final cable = (JackGeometry.bodyLength + JackGeometry.sleeveLength + 70) * k;
-      final fit = windowFrameFor(_model, anchor, anchor,
-          drawerSide: _frameDrawer ? _side : 0, drawerRoom: _drawerRoom(anchor.width));
-      final tight = Rect.fromLTRB(fit.left, fit.top - cable, fit.right, fit.bottom);
-      _setMacFrame(tight);
-      _framePrev = _frame;
-      _frame = tight;
-      setState(() {});
-      // (Où elle sera : la demande n'est servie qu'au tour suivant.)
-      _dragFrom = tight.topLeft;
-    }
+    // (La fenêtre est déjà serrée là où il faut : voir _frameFor.)
+    _dragFrom = _windowRect().topLeft;
     _dragAnchor = _anchor;
-    _kick(); // la prise s'efface en fondu (voir _stepCut)
     _dragSettle?.cancel();
     _dragSettle = Timer(const Duration(milliseconds: 600), _endWindowDrag);
   }
@@ -381,7 +359,6 @@ mixin _ManagedWindow on State<DeviceStage> {
     if (!mounted || _dragFrom == null) return;
     _dragFrom = null;
     _dragAnchor = null;
-    _kick(); // la prise réapparaît
     _frame = null;
     _applyFrame();
   }
