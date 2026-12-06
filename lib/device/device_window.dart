@@ -246,12 +246,13 @@ mixin _ManagedWindow on State<DeviceStage> {
   /// son écran. macOS ne laisse pas la fenêtre déborder sous la barre des menus ni
   /// sur le Dock : comptée sur tout l'écran, la fenêtre grandissait encore en
   /// largeur quand l'appareil ne pouvait plus, et les poignées se décalaient.
-  double get _maxUserScale {
+  double get _maxUserScale => _maxScaleFor(_model);
+
+  double _maxScaleFor(DeviceModel m) {
     if (_win == null) return 1.8;
     try {
       final r = _anchor ?? _windowRect();
       final area = _workAreaOf(r) ?? _screenOf(r);
-      final m = _model;
       // Prise en haut : la fenêtre monte de (bodyLength + 12) × échelle au-dessus de l'appareil.
       final jack = m.jackOnTop ? JackGeometry.bodyLength + 12 : 0.0;
       final top = m.jackOnTop ? 0.0 : m.margin.top;
@@ -305,9 +306,17 @@ mixin _ManagedWindow on State<DeviceStage> {
   /// échange, aussi autour du nouveau, centré au même endroit).
   void _applyFrame() {
     final win = _win;
-    final anchor = _anchor;
+    var anchor = _anchor;
     if (win == null || anchor == null || _dragFrom != null) return;
     var frame = _frameFor(_model, anchor);
+    // macOS repousse sous la barre des menus une fenêtre qui monte au-dessus : l'appareil,
+    // qui grandit autour de son centre, se retrouvait décalé dans sa fenêtre (poignées
+    // comprises). On le descend nous-mêmes d'autant.
+    final work = _workAreaOf(anchor);
+    if (work != null && frame.top < work.top) {
+      anchor = _anchor = anchor.shift(Offset(0, work.top - frame.top));
+      frame = _frameFor(_model, anchor);
+    }
     final incoming = _incoming;
     if (incoming != null) {
       final other = Rect.fromCenter(center: anchor.center, width: incoming.size.width, height: incoming.size.height);

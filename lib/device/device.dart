@@ -1277,6 +1277,8 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
     // Le nouveau prend la place de l'ancien à l'écran, centré au même endroit.
     final anchor = _anchor;
     if (anchor != null) {
+      // (macOS : un modèle plus haut garde la taille choisie seulement s'il tient dans l'écran.)
+      if (_win != null) _userScale = math.min(_userScale, _maxScaleFor(m));
       final k = _win != null ? _userScale : 1.0;
       _anchor = Rect.fromCenter(center: anchor.center, width: m.size.width * k, height: m.size.height * k);
     }
