@@ -39,6 +39,7 @@ class JackPainter extends CustomPainter {
     this.shiftY = 0,
     this.glow = 1,
     this.fade = 0,
+    this.cut = 0,
   });
 
   /// Entrée de la prise sur la tranche de l'appareil, ou null (rien à dessiner).
@@ -71,6 +72,12 @@ class JackPainter extends CustomPainter {
   /// Sur cette distance (pixels) avant le bord de la fenêtre, le câble s'efface
   /// en fondu : dans sa propre fenêtre, il ne peut pas aller jusqu'au bord de l'écran.
   final double fade;
+
+  /// macOS, baladeur qu'on déplace (sa fenêtre resserrée s'arrête au-dessus de la
+  /// prise) : de 0 à 1, la prise elle-même s'efface en fondu, nette jusqu'au-dessus
+  /// du voyant, effacée dès le manchon. Entre les deux, la limite descend du bord
+  /// de la fenêtre jusque-là.
+  final double cut;
 
   // Nickel : un peu plus chaud et plus doux que le chrome.
   static const _nickel = [
@@ -117,6 +124,8 @@ class JackPainter extends CustomPainter {
     final bodyTop = base.dy - JackGeometry.bodyLength * s;
     final sleeveTop = bodyTop - JackGeometry.sleeveLength * s;
     final x = base.dx;
+    // (Tout ce qui suit, dans une couche que le fondu de [cut] efface d'en haut.)
+    if (cut > 0) canvas.saveLayer(null, Paint());
 
     // Fondu sur le câble noir seulement, et sur ses deux tiers du bas au
     // plus : peu de place sous le baladeur (nano 3G), il resterait sinon à
@@ -138,6 +147,20 @@ class JackPainter extends CustomPainter {
     _tip(canvas, size, socket, base);
     _sleeveShape(canvas, x, bodyTop, sleeveTop);
     _barrel(canvas, x, base.dy, bodyTop);
+    if (cut > 0) {
+      // Nette juste au-dessus du voyant ; effacée dès le haut du moletage (manchon et câble disparus).
+      final barrelBottom = base.dy - JackGeometry.collarHeight * s, barrelH = barrelBottom - bodyTop;
+      final opaque = barrelBottom - 10 * s;
+      final edge = exitY + 40;
+      final gone = ui.lerpDouble(edge, bodyTop + barrelH * 0.14, cut)!, solid = ui.lerpDouble(edge + 1, opaque, cut)!;
+      canvas.drawRect(
+        Rect.fromLTRB(-1e5, edge - 1e4, 1e5, solid + 1),
+        Paint()
+          ..blendMode = BlendMode.dstIn
+          ..shader = ui.Gradient.linear(Offset(0, gone), Offset(0, solid), const [Color(0x00000000), Color(0xFF000000)]),
+      );
+      canvas.restore();
+    }
   }
 
   // --- Câble noir, avec son inscription imprimée qui suit la courbe ------------

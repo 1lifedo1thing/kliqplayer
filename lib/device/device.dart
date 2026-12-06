@@ -315,7 +315,10 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
               // elle croit qu'on est parti et la languette rentre.)
               child: MouseRegion(
                 opaque: false,
-                cursor: side < 0 ? SystemMouseCursors.resizeUpRightDownLeft : SystemMouseCursors.resizeUpLeftDownRight,
+                // macOS n'a pas de curseur de redimensionnement en diagonale (Flutter y retombe sur la flèche).
+                cursor: Platform.isMacOS
+                    ? SystemMouseCursors.click
+                    : side < 0 ? SystemMouseCursors.resizeUpRightDownLeft : SystemMouseCursors.resizeUpLeftDownRight,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   dragStartBehavior: DragStartBehavior.down,
@@ -704,6 +707,17 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
   /// Le même éclat, adouci, pour les boutons rétroéclairés (3e génération).
   late final _lit = ValueNotifier(_glow);
 
+  /// macOS, prise en haut : la prise s'efface en fondu pendant qu'on déplace le
+  /// baladeur (voir JackPainter.cut), de 0 à 1.
+  double _cut = 0;
+  bool get _cutWanted => _win != null && _dragFrom != null && _model.jackOnTop;
+
+  void _stepCut(double dt) {
+    final target = _cutWanted ? 1.0 : 0.0;
+    if (_cut < target) _cut = math.min(target, _cut + dt / 0.3);
+    if (_cut > target) _cut = math.max(target, _cut - dt / 0.3);
+  }
+
   void _stepGlow(double dt) {
     final target = _focused ? 1.0 : 0.0;
     if (_glow < target) _glow = math.min(target, _glow + dt / _glowTime);
@@ -786,6 +800,7 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
     super.dispose();
   }
 
+  @override
   void _kick() {
     if (!_ticker.isActive) {
       _last = Duration.zero;
@@ -851,6 +866,7 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
     }
     _stepSway(dt);
     _stepGlow(dt);
+    _stepCut(dt);
     if (!_wantOpen) _releaseSearchFocus();
     _updateDrawerSnap();
     setState(() {});
@@ -863,6 +879,7 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
         (_backHeld || (_backX.isSettled && _backY.isSettled)) &&
         _swaySettled &&
         _glow == (_focused ? 1 : 0) &&
+        _cut == (_cutWanted ? 1 : 0) &&
         _geoFrom == null &&
         _plug.isSettled) {
       _ticker.stop();
@@ -1142,6 +1159,7 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
       shiftY: _backY.value,
       glow: Curves.easeInOut.transform(_glow),
       fade: _dragsInside ? 0 : stage.size.height * 0.22,
+      cut: Curves.easeInOut.transform(_cut),
     );
   }
 

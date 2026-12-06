@@ -199,6 +199,9 @@ mixin _ManagedWindow on State<DeviceStage> {
   double get _userScale;
   set _userScale(double value);
 
+  /// Relance l'animation de la scène.
+  void _kick();
+
   // --- Fenêtre réglée par l'appli (Windows, macOS) ---------------------------
   //
   // Sous Windows et macOS, l'appli place et taille elle-même sa fenêtre
@@ -367,6 +370,7 @@ mixin _ManagedWindow on State<DeviceStage> {
       _dragFrom = tight.topLeft;
     }
     _dragAnchor = _anchor;
+    _kick(); // la prise s'efface en fondu (voir _stepCut)
     _dragSettle?.cancel();
     _dragSettle = Timer(const Duration(milliseconds: 600), _endWindowDrag);
   }
@@ -377,6 +381,7 @@ mixin _ManagedWindow on State<DeviceStage> {
     if (!mounted || _dragFrom == null) return;
     _dragFrom = null;
     _dragAnchor = null;
+    _kick(); // la prise réapparaît
     _frame = null;
     _applyFrame();
   }
