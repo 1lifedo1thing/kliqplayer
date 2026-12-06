@@ -241,13 +241,21 @@ mixin _ManagedWindow on State<DeviceStage> {
   static bool _near(Rect a, Rect b) =>
       (a.left - b.left).abs() < 0.5 && (a.top - b.top).abs() < 0.5 && (a.right - b.right).abs() < 0.5 && (a.bottom - b.bottom).abs() < 0.5;
 
-  /// Taille choisie la plus grande : sur macOS, l'appareil et ses marges tiennent
-  /// dans la hauteur de son écran.
+  /// Taille choisie la plus grande : sur macOS, la fenêtre entière (appareil, marges,
+  /// place de la prise en haut, voir [_frameFor]) tient dans la zone de travail de
+  /// son écran. macOS ne laisse pas la fenêtre déborder sous la barre des menus ni
+  /// sur le Dock : comptée sur tout l'écran, la fenêtre grandissait encore en
+  /// largeur quand l'appareil ne pouvait plus, et les poignées se décalaient.
   double get _maxUserScale {
     if (_win == null) return 1.8;
     try {
-      final screen = _screenOf(_anchor ?? _windowRect());
-      return math.max(0.5, math.min(1.8, (screen.height - _model.margin.vertical) / _model.size.height));
+      final r = _anchor ?? _windowRect();
+      final area = _workAreaOf(r) ?? _screenOf(r);
+      final m = _model;
+      // Prise en haut : la fenêtre monte de (bodyLength + 12) × échelle au-dessus de l'appareil.
+      final jack = m.jackOnTop ? JackGeometry.bodyLength + 12 : 0.0;
+      final top = m.jackOnTop ? 0.0 : m.margin.top;
+      return math.max(0.5, math.min(1.8, (area.height - top - m.margin.bottom) / (m.size.height + jack)));
     } catch (_) {
       return 1.8;
     }
