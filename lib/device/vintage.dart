@@ -9,8 +9,13 @@ import 'mini.dart';
 import 'model.dart';
 import 'wheel.dart';
 
-/// Écran monochrome de la 4e génération : 160 × 128, 6 lignes.
-const _monoLook = MiniLook(size: Size(160, 128), visibleRows: 6);
+/// Écran monochrome de la 4e génération : 160 × 128, 6 lignes, LCD bleuté
+/// comme celui du Mini 2G.
+const _monoLook = MiniLook(size: Size(160, 128), visibleRows: 6, bluish: true);
+
+/// Le gris du LCD une fois bleuté (voir [MiniLook.bluish]) : le fond de
+/// l'écran dessiné dans le boîtier, autour de l'affichage.
+const _bluishLcd = Color(0xFFB5C1D5);
 
 /// Les deux premières générations : la police Chicago, pas encore de notes.
 const _chicagoLook = MiniLook(size: Size(160, 128), visibleRows: 6, font: 'ChicagoFLF', ratings: false);
@@ -89,7 +94,7 @@ class FirstGenModel extends DeviceModel {
   CustomPainter get body => _FirstGenBodyPainter(_chicagoLook.background);
 
   @override
-  CustomPainter? get glass => const _FirstGenGlassPainter();
+  CustomPainter? get glass => const _GlassLine(Rect.fromLTWH(52.5, 29, 173, 1.2), 274, Color(0x99E6E0CC));
 }
 
 /// La 2e génération (2002) : même boîtier que la première, mais la molette
@@ -143,7 +148,7 @@ class SecondGenModel extends DeviceModel {
   CustomPainter get body => _FirstGenBodyPainter(_chicagoLook.background);
 
   @override
-  CustomPainter? get glass => const _FirstGenGlassPainter();
+  CustomPainter? get glass => const _GlassLine(Rect.fromLTWH(52.5, 29, 173, 1.2), 274, Color(0x99E6E0CC));
 }
 
 /// La 3e génération (2003) : molette tactile sans inscriptions, quatre
@@ -218,7 +223,7 @@ class ThirdGenModel extends DeviceModel {
   CustomPainter get body => _ThirdGenBodyPainter(_chicagoRatedLook.background);
 
   @override
-  CustomPainter? get glass => const _ThirdGenGlassPainter();
+  CustomPainter? get glass => const _GlassLine(Rect.fromLTWH(45, 30, 177, 1.5), 267, Color(0xCCDFE6EF));
 }
 
 /// Teintes de la 4e génération : blanche, ou l'édition U2 (façade noire,
@@ -315,12 +320,14 @@ class FourthGenModel extends DeviceModel {
 
   @override
   CustomPainter get body => switch (color) {
-    FourthGenColor.blanc => _CasingBodyPainter(_size, _screen, _monoLook.background, wheelCenter, 140),
-    FourthGenColor.u2 => _CasingBodyPainter(_size, _screen, _monoLook.background, wheelCenter, 140, dark: true),
+    FourthGenColor.blanc => _CasingBodyPainter(_size, _screen, _bluishLcd, wheelCenter, 140),
+    FourthGenColor.u2 => _CasingBodyPainter(_size, _screen, _bluishLcd, wheelCenter, 140, dark: true),
   };
 
   @override
-  CustomPainter? get glass => const _CasingGlassPainter(_size, _screen);
+  // (Le haut de [_screen].)
+  CustomPainter? get glass =>
+      const _GlassLine(Rect.fromLTWH(70, 50, 267, _casingLine), 407, Color(0xCCDFE6EF));
 
   /// En haut à droite (curseur noir sur l'U2).
   @override
@@ -387,7 +394,9 @@ class PhotoModel extends DeviceModel {
   CustomPainter get body => _CasingBodyPainter(_size, _screen, look.background, wheelCenter, 140);
 
   @override
-  CustomPainter? get glass => const _CasingGlassPainter(_size, _screen);
+  // (Le haut de [_screen].)
+  CustomPainter? get glass =>
+      const _GlassLine(Rect.fromLTWH(76, 44, 256, _casingLine), 407, Color(0xCCDFE6EF));
 }
 
 /// Teintes du nano de 1re génération : plastique brillant blanc ou noir.
@@ -826,21 +835,28 @@ class _ThirdGenBodyPainter extends CustomPainter {
 }
 
 /// Filet de lumière en haut de l'écran, par-dessus son contenu.
-class _ThirdGenGlassPainter extends CustomPainter {
-  const _ThirdGenGlassPainter();
+/// Reflet de la vitre : un trait clair au ras du haut de l'écran. [line] est
+/// donné pour un boîtier large de [width], puis mis à l'échelle.
+class _GlassLine extends CustomPainter {
+  const _GlassLine(this.line, this.width, this.color);
+
+  final Rect line;
+  final double width;
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final scale = size.width / _photoBody.width;
-    canvas.drawRect(
-      Rect.fromLTWH((309 - _photoOrigin.dx) * scale, (103 - _photoOrigin.dy) * scale, 177 * scale, 1.5 * scale),
-      Paint()..color = const Color(0xFFDFE6EF).withValues(alpha: 0.8),
-    );
+    final k = size.width / width;
+    canvas.drawRect(Rect.fromLTWH(line.left * k, line.top * k, line.width * k, line.height * k), Paint()..color = color);
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter old) => false;
+  bool shouldRepaint(covariant _GlassLine old) => old.line != line || old.width != width || old.color != color;
 }
+
+/// Épaisseur du reflet sur le boîtier du 3G repris (4e génération, Photo) :
+/// 1,5 px de la photo de référence (452 de haut) à la hauteur de l'appareil.
+const double _casingLine = 1.5 * 694 / 452;
 
 /// Dessus d'un des quatre boutons (photo : 50 px de diamètre) : bombé, cerclé
 /// de gris puis d'un liseré clair, inscription rouge, rétroéclairée quand
@@ -1167,22 +1183,6 @@ class _FirstGenBodyPainter extends CustomPainter {
 }
 
 /// Reflet du plexi en haut de l'écran, par-dessus son contenu.
-class _FirstGenGlassPainter extends CustomPainter {
-  const _FirstGenGlassPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final scale = size.width / _gen1Plexi.width;
-    canvas.drawRect(
-      Rect.fromLTWH((_gen1Lcd.left - _gen1Origin.dx) * scale, (_gen1Lcd.top - _gen1Origin.dy) * scale, _gen1Lcd.width * scale, 1.2 * scale),
-      Paint()..color = const Color(0xFFE6E0CC).withValues(alpha: 0.6),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter old) => false;
-}
-
 // --- Boîtier du 3G sur la 4e génération et le Photo --------------------------
 
 /// Le boîtier du 3G ([_ThirdGenBodyPainter.casing]) à la taille de l'appareil,
@@ -1261,25 +1261,6 @@ class _CasingBodyPainter extends CustomPainter {
 }
 
 /// Filet de lumière en haut de l'écran, par-dessus son contenu (comme le 3G).
-class _CasingGlassPainter extends CustomPainter {
-  const _CasingGlassPainter(this.bodySize, this.screen);
-
-  final Size bodySize;
-  final Rect screen;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final k = size.width / bodySize.width;
-    canvas.drawRect(
-      Rect.fromLTWH(screen.left * k, screen.top * k, screen.width * k, 1.5 * size.height / _photoBody.height),
-      Paint()..color = const Color(0xFFDFE6EF).withValues(alpha: 0.8),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _CasingGlassPainter old) => old.screen != screen || old.bodySize != bodySize;
-}
-
 // --- Nano de 1re génération, blanc ---------------------------------------------
 //
 // Dessiné en pixels de la photo de référence redressée (coin de l'acrylique

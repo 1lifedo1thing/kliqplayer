@@ -6,6 +6,7 @@ import 'classic.dart';
 import 'finish.dart';
 import 'look.dart';
 import 'model.dart';
+import 'nanos.dart' show anodizedLight, anodizedShade;
 import 'wheel.dart';
 
 /// Teintes du Nano de 3e génération (2007) : façade en aluminium anodisé,
@@ -181,30 +182,53 @@ class _NanoBodyPainter extends CustomPainter {
           [0, y(5), y(11), y(30), 1 - y(22), 1 - y(11), 1],
         ),
     );
-    // Plus clair vers le haut, d'où vient la lumière.
+    // Anodisé satiné, éclairé d'en haut à gauche (photos) : la teinte s'y
+    // avive et s'éclaircit, et fonce vers le bas à droite. (Le noir et
+    // l'argent restent neutres, voir [anodizedLight].)
+    final noir = color == NanoColor.noir;
+    final lit = anodizedLight(c.light), shade = noir ? c.dark : anodizedShade(c.dark);
     canvas.drawRect(
       all,
       Paint()
-        ..shader = ui.Gradient.linear(Offset.zero, Offset(0, size.height), [
-          Colors.white.withValues(alpha: 0.10),
-          Colors.white.withValues(alpha: 0),
-          Colors.black.withValues(alpha: 0.10),
-        ], const [0, 0.5, 1]),
+        ..shader = ui.Gradient.linear(Offset.zero, Offset(size.width, size.height), [
+          lit.withValues(alpha: 0.75),
+          lit.withValues(alpha: 0.35),
+          c.base.withValues(alpha: 0),
+          shade.withValues(alpha: 0.45),
+        ], const [0, 0.3, 0.6, 1]),
     );
-    paintSatin(canvas, size, strength: color == NanoColor.noir ? 0.6 : 1);
+    // Le reflet : une large bande douce en biais, et une plus fine plus bas,
+    // qui traversent la façade du bas à gauche vers le haut à droite.
+    canvas.drawRect(
+      all,
+      Paint()
+        ..shader = ui.Gradient.linear(Offset.zero, Offset(size.width, size.height), [
+          Colors.white.withValues(alpha: 0),
+          Colors.white.withValues(alpha: noir ? 0.07 : 0.2),
+          Colors.white.withValues(alpha: 0),
+          Colors.white.withValues(alpha: 0),
+          Colors.white.withValues(alpha: noir ? 0.04 : 0.1),
+          Colors.white.withValues(alpha: 0),
+        ], const [0.12, 0.27, 0.42, 0.58, 0.64, 0.72]),
+    );
+    // Grain plus discret : la façade brille au lieu de paraître mate.
+    paintSatin(canvas, size, strength: noir ? 0.4 : 0.6);
     canvas.restore();
 
-    // Arêtes : un filet de lumière en haut, plus sombre en bas.
+    // Arêtes arrondies : elles accrochent la lumière en haut à gauche,
+    // passent dans l'ombre en bas à droite.
     canvas.drawRRect(
-      outer.deflate(1),
+      outer.deflate(1.5),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..shader = ui.Gradient.linear(Offset.zero, Offset(0, size.height), [
-          Colors.white.withValues(alpha: 0.35),
-          Colors.white.withValues(alpha: 0.06),
-          Colors.black.withValues(alpha: 0.22),
-        ], const [0, 0.5, 1]),
+        ..strokeWidth = 3
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 0.8)
+        ..shader = ui.Gradient.linear(Offset.zero, Offset(size.width, size.height), [
+          Colors.white.withValues(alpha: 0.55),
+          Colors.white.withValues(alpha: 0.12),
+          Colors.black.withValues(alpha: 0.05),
+          Colors.black.withValues(alpha: 0.28),
+        ], const [0, 0.35, 0.65, 1]),
     );
     canvas.drawRRect(
       outer.deflate(0.25),
@@ -233,19 +257,32 @@ class _NanoGlassPainter extends CustomPainter {
     final r = NanoModel._screen.inflate(7);
     canvas.save();
     canvas.clipRRect(RRect.fromRectAndRadius(r, const Radius.circular(5)));
+    // Vitre brillante : un reflet franc en haut à gauche, et le bas de la
+    // vitre un peu laiteux (la pièce s'y reflète, photos).
     canvas.drawPath(
       Path()
         ..moveTo(r.left, r.top)
-        ..lineTo(r.left + r.width * 0.7, r.top)
-        ..lineTo(r.left, r.top + r.height * 0.6)
+        ..lineTo(r.left + r.width * 0.72, r.top)
+        ..lineTo(r.left, r.top + r.height * 0.62)
         ..close(),
       Paint()
         ..shader = ui.Gradient.linear(
           r.topLeft,
-          r.topLeft + Offset(r.width * 0.35, r.height * 0.3),
-          [Colors.white.withValues(alpha: 0.16), Colors.white.withValues(alpha: 0.03)],
+          r.topLeft + Offset(r.width * 0.36, r.height * 0.31),
+          [Colors.white.withValues(alpha: 0.24), Colors.white.withValues(alpha: 0.05)],
         ),
     );
+    canvas.drawRect(
+      r,
+      Paint()
+        ..shader = ui.Gradient.linear(r.topCenter, r.bottomCenter, [
+          Colors.white.withValues(alpha: 0),
+          Colors.white.withValues(alpha: 0),
+          Colors.white.withValues(alpha: 0.07),
+        ], const [0, 0.5, 1]),
+    );
+    // Liseré clair le long du haut de la vitre.
+    canvas.drawRect(Rect.fromLTWH(r.left, r.top, r.width, 1.2), Paint()..color = Colors.white.withValues(alpha: 0.18));
     canvas.restore();
   }
 

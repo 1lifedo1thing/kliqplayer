@@ -721,12 +721,6 @@ class _Row extends StatelessWidget {
   final Widget? save;
   final int? number;
 
-  static String _time(Duration? d) {
-    if (d == null || d == Duration.zero) return '';
-    final s = d.inSeconds;
-    return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
-  }
-
   @override
   Widget build(BuildContext context) {
     const text = _DrawerSearchState._text, grey = _DrawerSearchState._grey;
@@ -755,7 +749,10 @@ class _Row extends StatelessWidget {
             if (kind == SearchKind.track)
               Padding(
                 padding: const EdgeInsets.only(right: 6),
-                child: Text(_time(item.duration), style: text.copyWith(color: grey, fontSize: 12)),
+                child: Text(
+                  switch (item.duration) { null || Duration.zero => '', final d => clockTime(d) },
+                  style: text.copyWith(color: grey, fontSize: 12),
+                ),
               ),
           ],
         ),

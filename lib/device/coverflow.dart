@@ -290,11 +290,6 @@ class _Back extends StatelessWidget {
   final PlayerController player;
   final double size;
 
-  static String _time(Duration d) {
-    final s = d.inSeconds;
-    return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
-  }
-
   @override
   Widget build(BuildContext context) {
     final (title, subtitle) = page.label(player, album);
@@ -428,7 +423,7 @@ class _Back extends StatelessWidget {
           ),
           if (d != null) ...[
             SizedBox(width: fs * 0.5),
-            Text(_time(d), style: TextStyle(color: dim, fontSize: fs * 0.85)),
+            Text(clockTime(d), style: TextStyle(color: dim, fontSize: fs * 0.85)),
           ],
         ],
       ),

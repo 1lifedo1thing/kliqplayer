@@ -377,7 +377,7 @@ class Nano5Model extends DeviceModel {
 /// prend la lumière.
 /// Reflet sur l'aluminium anodisé (photo du nano 5G) : sur une couleur, la
 /// lumière s'avive ; sur un gris, elle reste neutre.
-Color _anodizedLight(Color c) {
+Color anodizedLight(Color c) {
   final h = HSLColor.fromColor(c);
   if (h.saturation < 0.15) return c; // gris : un reflet neutre, sans bleu
   return h
@@ -388,7 +388,7 @@ Color _anodizedLight(Color c) {
 
 /// Ombre sur l'aluminium anodisé : sur un gris elle se réchauffe (brun),
 /// sur une couleur elle garde sa teinte, un peu moins saturée.
-Color _anodizedShade(Color c) {
+Color anodizedShade(Color c) {
   final h = HSLColor.fromColor(c);
   // Plus discret sur un gris clair (argent), où le brun se verrait trop.
   if (h.saturation < 0.15) return HSLColor.fromAHSL(1, 12, 0.14 * (1 - h.lightness), h.lightness).toColor();
@@ -488,11 +488,11 @@ class AnodizedBodyPainter extends CustomPainter {
       case AluShape.polished:
         // Métal poli : flancs sombres, un liseré de teinte, puis l'ombre, et
         // le large reflet qui descend à droite du milieu. Anodisé : les
-        // reflets changent de teinte et les ombres aussi (voir [_anodizedLight]).
-        final lit = _anodizedLight(c.light), litBase = _anodizedLight(c.base);
+        // reflets changent de teinte et les ombres aussi (voir [anodizedLight]).
+        final lit = anodizedLight(c.light), litBase = anodizedLight(c.base);
         // (Le noir garde ses ombres neutres, d'avant la 1.3.0 : brunies, il
         // tirait sur le marron.)
-        final shade = c.isBlack ? c.dark : _anodizedShade(c.dark), deep = c.isBlack ? c.deep : _anodizedShade(c.deep);
+        final shade = c.isBlack ? c.dark : anodizedShade(c.dark), deep = c.isBlack ? c.deep : anodizedShade(c.deep);
         canvas.drawRect(
           all,
           Paint()

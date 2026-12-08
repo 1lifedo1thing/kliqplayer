@@ -699,7 +699,7 @@ class DeviceNav extends ChangeNotifier {
         MenuEntry(tr('Albums'), open: () => _albumList(tr('Albums'), _sortedAlbums(null))),
         MenuEntry(tr('Morceaux'), open: _songs),
         // (Seulement si les fichiers en donnent : Spotify n'en a pas par morceau.)
-        if (player.tracks.any((t) => t.genre != null)) MenuEntry(tr('Genres'), open: _genres),
+        if (player.hasGenres) MenuEntry(tr('Genres'), open: _genres),
       ]);
 
   MenuPage _genres() => MenuPage(tr('Genres'), music: true, () {

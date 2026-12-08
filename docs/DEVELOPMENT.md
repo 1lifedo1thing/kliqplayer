@@ -1,8 +1,9 @@
 # KliqPlayer : notes de développement
 
-KliqPlayer : lecteur de musique local pour Linux (Flutter + media_kit) en forme d'iPod à molette, qui flotte seul
-dans une fenêtre transparente. Quinze modèles, de la 1re génération (2001) au shuffle 4G (2010), dessinés
-d'après les vrais, avec des animations par ressorts façon iOS. Les shuffle n'ont pas d'écran : leur anneau
+KliqPlayer : lecteur de musique (Flutter + media_kit) en forme d'iPod à molette, qui flotte seul dans une
+fenêtre transparente, sous Linux, macOS et Windows. Dix-sept modèles, de la 1re génération (2001) au shuffle 4G
+(2010), dessinés d'après les vrais, avec des animations par ressorts façon iOS. La musique vient d'un dossier
+local ou de Spotify. Les shuffle n'ont pas d'écran : leur anneau
 règle le volume (+ −), change de morceau (⏮ ⏭) et lance la lecture (au centre), et ils jouent
 toujours au hasard. Interface en français, anglais, espagnol ou allemand.
 
@@ -41,14 +42,18 @@ Fluidité : `LECTEUR_FPS=1 LECTEUR_BENCH=1 build/linux/x64/profile/bundle/kliqpl
 
 ## Code
 
-- `lib/core/` : bibliothèque (parcours des tags et pochettes), moteur de lecture, préférences
+- `lib/core/` : lecteur (`player.dart`), moteur audio, bibliothèque, préférences, textes traduits (`strings.dart`)
+- `lib/sources/` : d'où vient la musique, `local/` (parcours des tags et pochettes) ou `spotify/`
 - `lib/physics.dart` : ressorts amortis
-- `lib/ipod/`
-  - `ipod.dart` : la scène (appareil, tiroir, poignées, câble) et l'appareil
+- `lib/device/`
+  - `device.dart` : la scène (appareil, tiroir, poignées, câble, échange d'appareil) ; à part,
+    `device_body.dart` (l'appareil), `device_window.dart` (fenêtre macOS et Windows), `device_linux.dart`
+    (fenêtre Linux, Hyprland), `device_painters.dart`, `device_bench.dart`, `device_demo.dart`
   - `nav.dart` : menus et navigation ; `screen.dart` : l'écran (transitions, rétroéclairage) ;
-    `coverflow.dart` : Cover Flow
+    `coverflow.dart` : Cover Flow ; `search.dart` : la recherche du tiroir
   - `look.dart` : ce qui distingue un écran ; `model.dart` : ce qui distingue un modèle
-  - `classic.dart` (Classic, 5e génération), `nano.dart` (nano 3G), `nanos.dart` (nano 2G et 4G),
+  - `classic.dart` (Classic, 5e génération), `nano.dart` (nano 3G), `nanos.dart` (nano 2G, 4G et 5G),
     `mini.dart`, `vintage.dart` (1re à 4e générations, iPod photo, nano 1G), `shuffle.dart` (1G, 2G, 4G)
-  - `wheel.dart`, `click.dart` : molette tactile et son clic ; `jack.dart` : la prise et le câble
-  - `drawer.dart` : le tiroir de choix du modèle
+  - `wheel.dart`, `click.dart` : molette tactile et son clic ; `jack.dart`, `jack_static.dart` : la prise,
+    le câble et leur grésillement
+  - `drawer.dart` : le tiroir de choix du modèle ; `finish.dart` : grain et matières

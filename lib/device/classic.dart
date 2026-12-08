@@ -374,43 +374,26 @@ class _ClassicBodyPainter extends CustomPainter {
       Paint()..color = ink,
     );
 
-    // Bouton central très légèrement concave : ombre sous le bord en haut à
-    // gauche, lumière en bas à droite.
+    // Bouton central creusé, comme celui du nano 2G : l'ombre de son bord
+    // en haut, plus clair vers le bas où il reçoit la lumière, un liseré
+    // clair tout autour.
     canvas.drawCircle(
-      c,
+      c.translate(0, 1.5),
       54,
-      _stroke(const Color(0xFF3A3B3D).withValues(alpha: 0.3), 2.5)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5),
+      Paint()
+        ..color = Colors.black.withValues(alpha: dark ? 0.35 : 0.18)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2),
     );
     final button = Rect.fromCircle(center: c, radius: 53);
     canvas.drawOval(
       button,
       Paint()
-        ..shader = ui.Gradient.radial(const Offset(575, 580), 80, dark
-            ? const [Color(0xFF2E2F31), Color(0xFF252628)]
-            : const [Color(0xFFCDCFD1), Color(0xFFBDBFC2)]),
+        ..shader = ui.Gradient.linear(c.translate(0, -53), c.translate(0, 53), dark
+            ? const [Color(0xFF1F2022), Color(0xFF3A3B3E)]
+            : const [Color(0xFFB3B5B8), Color(0xFFDDDFE1)]),
     );
     if (!dark) _grain(canvas, button, Path()..addOval(button), 4000);
-    canvas.drawOval(
-      button,
-      Paint()
-        ..shader = ui.Gradient.linear(const Offset(552, 562), const Offset(628, 638), [
-          Colors.black.withValues(alpha: 0.12),
-          Colors.black.withValues(alpha: 0),
-          Colors.white.withValues(alpha: 0),
-          Colors.white.withValues(alpha: 0.14),
-        ], const [0, 0.45, 0.6, 1]),
-    );
-    canvas.drawCircle(c, 52.6, _stroke(const Color(0xFF6E6F6A).withValues(alpha: 0.5), 1));
-    canvas.drawCircle(
-      c,
-      53.4,
-      _stroke(Colors.white, 1.2)
-        ..shader = ui.Gradient.linear(const Offset(560, 570), const Offset(620, 630), [
-          Colors.white.withValues(alpha: 0),
-          Colors.white.withValues(alpha: 0),
-          Colors.white.withValues(alpha: 0.45),
-        ], const [0, 0.55, 1]),
-    );
+    canvas.drawCircle(c, 52.2, _stroke(Colors.white.withValues(alpha: dark ? 0.12 : 0.45), 1.2));
 
     final picture = recorder.endRecording();
     final image = picture.toImageSync(width, height);
@@ -805,7 +788,7 @@ class ClassicLook extends ScreenLook {
 
   @override
   Widget nowPlaying(PlayerController player, NowPlayingMode mode) =>
-      portrait ? _NowPlayingPortrait(player: player, mode: mode, tall: tall) : _NowPlaying(player: player, mode: mode, modern: _modern, height: size.height - _barH);
+      portrait ? _NowPlayingPortrait(player: player, mode: mode, tall: tall) : _NowPlaying(player: player, mode: mode, modern: _modern, size: Size(size.width, size.height - _barH));
 }
 
 // --- Barre de titre ----------------------------------------------------------
@@ -1064,21 +1047,17 @@ class _ScrollbarPainter extends CustomPainter {
 
 // --- En lecture --------------------------------------------------------------
 
-String _time(Duration d) {
-  final s = d.inSeconds;
-  return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
-}
-
 class _NowPlaying extends StatelessWidget {
-  const _NowPlaying({required this.player, required this.mode, required this.modern, required this.height});
+  const _NowPlaying({required this.player, required this.mode, required this.modern, required this.size});
 
   final PlayerController player;
   final NowPlayingMode mode;
 
-  /// Hauteur sous la barre de titre.
-  final double height;
+  /// Taille sous la barre de titre.
+  final Size size;
 
-  /// Interface de 2007 : la pochette de biais, avec son reflet.
+  /// Interface de 2007 : la grande pochette et son reflet, le temps de part
+  /// et d'autre de la barre.
   final bool modern;
 
   @override
@@ -1096,13 +1075,113 @@ class _NowPlaying extends StatelessWidget {
     // Rang dans ce qui a été lancé (l'album, la liste…), comme sur un vrai
     // baladeur ; rien si le morceau a été lancé ailleurs (appli Spotify).
     final position = player.queueIndex >= 0 ? trOf(player.queueIndex + 1, player.nowPlaying.length) : '';
+    final bottom = AnimatedSwitcher(
+      duration: const Duration(milliseconds: 180),
+      child: switch (mode) {
+        NowPlayingMode.volume => _VolumeBar(key: const ValueKey('vol'), volume: player.volume / 100),
+        NowPlayingMode.rating => _Stars(
+            key: const ValueKey('stars'),
+            stars: player.rating(track),
+            size: 22,
+            on: const Color(0xFF2E6FCB),
+            off: const Color(0xFFB4B9BF),
+          ),
+        NowPlayingMode.shuffle => _ShuffleChoice(key: const ValueKey('shuffle'), on: player.shuffle, color: _ink),
+        _ when modern => _Progress(
+            key: const ValueKey('prog'),
+            player: player,
+            scrub: mode == NowPlayingMode.scrub,
+            line: true,
+            barHeight: 11,
+            timeStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: _ink),
+          ),
+        _ when size.width < 320 => _Progress(
+            key: const ValueKey('prog'),
+            player: player,
+            scrub: mode == NowPlayingMode.scrub,
+            barHeight: 9,
+            gap: 3,
+            timeStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _ink),
+          ),
+        _ => _Progress(key: const ValueKey('prog'), player: player, scrub: mode == NowPlayingMode.scrub),
+      },
+    );
+    final icons = Positioned(right: 8, top: 4, child: _PlayIcons(player: player, color: const Color(0xFF2E6FCB), size: 13));
 
-    // Sur les petits écrans (nano 1G et 2G), la pochette rapetisse et le
-    // texte remonte pour rester au-dessus de la barre de progression.
-    final art = math.min(modern ? 108.0 : 116.0, height - 74);
+    // Classic (photos) : fond gris bleuté, grande pochette à plat et son
+    // reflet, titre, artiste, album, puis le rang dessous.
+    if (modern) {
+      final art = math.min(130.0, size.height - 88);
+      const grey = TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF30353C));
+      return DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFFF7F9FB), Color(0xFFDCE2E9)],
+          ),
+        ),
+        child: Stack(
+          children: [
+            icons,
+            Positioned(
+              left: 10,
+              top: 8,
+              child: _ReflectedArtwork(bytes: player.cover, size: art, reflection: size.height - art - 40),
+            ),
+            Positioned(
+              left: 10 + art + 12,
+              right: 8,
+              top: 8 + art * 0.28,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Marquee(track.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 5),
+                  Marquee(track.artist, style: grey),
+                  const SizedBox(height: 3),
+                  Marquee(track.album, style: grey),
+                  const SizedBox(height: 16),
+                  Text(position, style: grey.copyWith(fontSize: 12)),
+                ],
+              ),
+            ),
+            Positioned(left: 8, right: 8, bottom: 10, height: 26, child: Center(child: bottom)),
+          ],
+        ),
+      );
+    }
+
+    // Baladeur photo, nano 1G et 2G (photos) : petite pochette, les trois
+    // lignes de même taille à côté, la barre fine et le temps juste dessous.
+    if (size.width < 320 && player.cover != null) {
+      final art = (size.width * 0.245).roundToDouble();
+      final artTop = (size.height * 0.22).roundToDouble();
+      final pitch = (art * 0.4).roundToDouble();
+      const text = TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: _ink);
+      Widget line(String s) => SizedBox(height: pitch, child: Align(alignment: Alignment.centerLeft, child: Marquee(s, style: text)));
+      return Stack(
+        children: [
+          Positioned(left: 7, top: 3, child: Text(position, style: text.copyWith(fontSize: 13))),
+          icons,
+          Positioned(left: 8, top: artTop, child: _Artwork(bytes: player.cover, size: art)),
+          Positioned(
+            left: 8 + art + 8,
+            right: 6,
+            top: artTop + 2 - pitch / 2,
+            child: Column(children: [line(track.title), line(track.artist), line(track.album)]),
+          ),
+          Positioned(left: 8, right: 8, bottom: 3, height: 9 + 3 + 17, child: bottom),
+        ],
+      );
+    }
+
+    // 5e génération, et petits écrans sans pochette.
+    final art = math.min(116.0, size.height - 74);
+    final height = size.height;
     // Sans pochette, l'interface 2004-2006 centre le texte sur toute la
     // largeur (photos du 5G), sans vignette vide.
-    final bare = !modern && player.cover == null;
+    final bare = player.cover == null;
     final small = height < 160;
     final gaps = small ? 4.0 : 18.0;
     final double textTop = bare ? 20 + math.max(0.0, (height - 66 - 55 - gaps) / 2) : math.min(40.0, height - 122);
@@ -1117,12 +1196,8 @@ class _NowPlaying extends StatelessWidget {
           top: 5,
           child: Text(position, style: const TextStyle(fontSize: 11, color: Color(0xFF4A4F55))),
         ),
-        // L'aléatoire et la répétition, s'ils sont mis.
-        Positioned(right: 8, top: 4, child: _PlayIcons(player: player, color: const Color(0xFF2E6FCB), size: 13)),
-        if (modern)
-          Positioned(left: 12, top: 22, child: _TiltedArtwork(bytes: player.cover, size: art))
-        else if (!bare)
-          Positioned(left: 10, top: 24, child: _Artwork(bytes: player.cover, size: art)),
+        icons,
+        if (!bare) Positioned(left: 10, top: 24, child: _Artwork(bytes: player.cover, size: art)),
         Positioned(
           left: bare ? 8 : 10 + art + 12,
           right: 8,
@@ -1138,27 +1213,7 @@ class _NowPlaying extends StatelessWidget {
             ],
           ),
         ),
-        Positioned(
-          left: 12,
-          right: 12,
-          bottom: 10,
-          height: 36,
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 180),
-            child: switch (mode) {
-              NowPlayingMode.volume => _VolumeBar(key: const ValueKey('vol'), volume: player.volume / 100),
-              NowPlayingMode.rating => _Stars(
-                  key: const ValueKey('stars'),
-                  stars: player.rating(track),
-                  size: 22,
-                  on: const Color(0xFF2E6FCB),
-                  off: const Color(0xFFB4B9BF),
-                ),
-              NowPlayingMode.shuffle => _ShuffleChoice(key: const ValueKey('shuffle'), on: player.shuffle, color: _ink),
-              _ => _Progress(key: const ValueKey('prog'), player: player, scrub: mode == NowPlayingMode.scrub),
-            },
-          ),
-        ),
+        Positioned(left: 12, right: 12, bottom: 10, height: 36, child: bottom),
       ],
     );
   }
@@ -1251,22 +1306,22 @@ class _ShuffleChoice extends StatelessWidget {
       );
 }
 
-/// La pochette tournée d'un quart vers la droite, et son reflet sur le
-/// fond blanc (Classic, nano 3G).
-class _TiltedArtwork extends StatelessWidget {
-  const _TiltedArtwork({required this.bytes, required this.size});
+/// La pochette tournée un peu vers la droite, et son reflet sur le fond
+/// qui descend jusqu'à la barre de progression (Classic, nano 3G).
+class _ReflectedArtwork extends StatelessWidget {
+  const _ReflectedArtwork({required this.bytes, required this.size, required this.reflection});
 
   final dynamic bytes;
   final double size;
+  final double reflection;
 
   @override
   Widget build(BuildContext context) {
-    const reflection = 46.0;
     return Transform(
       alignment: Alignment.centerLeft,
       transform: Matrix4.identity()
         ..setEntry(3, 2, 0.0016)
-        ..rotateY(-0.38),
+        ..rotateY(-0.31),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1276,17 +1331,17 @@ class _TiltedArtwork extends StatelessWidget {
             width: size,
             height: reflection,
             // La pochette à l'envers (son bas touche le bas de l'autre), qui
-            // s'efface d'elle-même dans le blanc. (Pas un voile blanc posé
-            // dessus : à certains zooms, leurs deux bords lissés laissaient
-            // un trait foncé sur un côté.)
+            // s'efface d'elle-même dans le fond. (Pas un voile posé dessus :
+            // à certains zooms, leurs deux bords lissés laissaient un trait
+            // foncé sur un côté.)
             child: ClipRect(
               child: ShaderMask(
                 blendMode: BlendMode.dstIn,
                 shaderCallback: const LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Color(0x66000000), Color(0x00000000)],
-                  stops: [0, 0.8],
+                  colors: [Color(0x73000000), Color(0x33000000), Color(0x00000000)],
+                  stops: [0, 0.5, 1],
                 ).createShader,
                 child: OverflowBox(
                   alignment: Alignment.topCenter,
@@ -1699,7 +1754,7 @@ class _NowPlayingPortrait extends StatelessWidget {
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 180),
               child: switch (mode) {
-                NowPlayingMode.volume => _VolumeLine(key: const ValueKey('vol'), volume: player.volume / 100),
+                NowPlayingMode.volume => _VolumeBar(key: const ValueKey('vol'), volume: player.volume / 100, line: true),
                 NowPlayingMode.rating => _Stars(
                     key: const ValueKey('stars'),
                     stars: player.rating(track),
@@ -1709,7 +1764,7 @@ class _NowPlayingPortrait extends StatelessWidget {
                   ),
                 NowPlayingMode.shuffle =>
                   _ShuffleChoice(key: const ValueKey('shuffle'), on: player.shuffle, color: _white, fontSize: 10.5),
-                _ => _ProgressLine(key: const ValueKey('prog'), player: player, scrub: mode == NowPlayingMode.scrub),
+                _ => _Progress(key: const ValueKey('prog'), player: player, scrub: mode == NowPlayingMode.scrub, line: true),
               },
             ),
           ),
@@ -1755,55 +1810,6 @@ class _Reflection extends StatelessWidget {
   }
 }
 
-/// 0:21 ━━━━━━━━━ -2:15, sur une ligne.
-class _ProgressLine extends StatelessWidget {
-  const _ProgressLine({super.key, required this.player, required this.scrub});
-
-  final PlayerController player;
-  final bool scrub;
-
-  @override
-  Widget build(BuildContext context) {
-    final pos = player.smoothPosition;
-    final remaining = player.duration - pos;
-    const time = TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: _NowPlayingPortrait._white);
-    return Row(
-      children: [
-        SizedBox(width: 30, child: Text(_time(pos), style: time)),
-        Expanded(child: SizedBox(height: 8, child: CustomPaint(size: Size.infinite, painter: _BarPainter(player.progress, scrub)))),
-        SizedBox(
-          width: 34,
-          child: Text(
-            '-${_time(remaining.isNegative ? Duration.zero : remaining)}',
-            style: time,
-            textAlign: TextAlign.right,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _VolumeLine extends StatelessWidget {
-  const _VolumeLine({super.key, required this.volume});
-
-  final double volume;
-
-  @override
-  Widget build(BuildContext context) {
-    const icon = Color(0xFFD5D8DC);
-    return Row(
-      children: [
-        const Icon(Icons.volume_mute_rounded, size: 13, color: icon),
-        const SizedBox(width: 4),
-        Expanded(child: SizedBox(height: 8, child: CustomPaint(size: Size.infinite, painter: _BarPainter(volume, false)))),
-        const SizedBox(width: 4),
-        const Icon(Icons.volume_up_rounded, size: 13, color: icon),
-      ],
-    );
-  }
-}
-
 class _Artwork extends StatelessWidget {
   const _Artwork({required this.bytes, required this.size, this.border = true});
 
@@ -1839,52 +1845,83 @@ class _Artwork extends StatelessWidget {
   }
 }
 
+/// Barre de progression et temps : écoulé et restant sous la barre (baladeur
+/// photo, nano 1G et 2G, 5G), ou 0:21 ━━━━━━━━━ -2:15 sur une seule ligne
+/// ([line] : Classic, nano 3G, 4G et 5G).
 class _Progress extends StatelessWidget {
-  const _Progress({super.key, required this.player, required this.scrub});
+  const _Progress({
+    super.key,
+    required this.player,
+    required this.scrub,
+    this.line = false,
+    this.barHeight,
+    this.gap = 6,
+    this.timeStyle,
+  });
 
   final PlayerController player;
   final bool scrub;
+  final bool line;
+  final double? barHeight;
+  final double gap;
+  final TextStyle? timeStyle;
 
   @override
   Widget build(BuildContext context) {
     final pos = player.smoothPosition;
     final remaining = player.duration - pos;
+    final elapsed = clockTime(pos), left = '-${clockTime(remaining.isNegative ? Duration.zero : remaining)}';
+    final bar = CustomPaint(size: Size.infinite, painter: _BarPainter(player.progress, scrub));
+    if (line) {
+      final time = timeStyle ?? const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: _NowPlayingPortrait._white);
+      final w = timeStyle == null ? 30.0 : 40.0;
+      return Row(
+        children: [
+          SizedBox(width: w, child: Text(elapsed, style: time)),
+          Expanded(child: SizedBox(height: barHeight ?? 8, child: bar)),
+          SizedBox(width: w + 4, child: Text(left, style: time, textAlign: TextAlign.right)),
+        ],
+      );
+    }
+    final time = timeStyle ?? const TextStyle(fontSize: 11);
     return Column(
       children: [
-        SizedBox(height: 12, child: CustomPaint(size: Size.infinite, painter: _BarPainter(player.progress, scrub))),
-        const SizedBox(height: 6),
+        SizedBox(height: barHeight ?? 12, child: bar),
+        SizedBox(height: gap),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(_time(pos), style: const TextStyle(fontSize: 11)),
-            Text('-${_time(remaining.isNegative ? Duration.zero : remaining)}', style: const TextStyle(fontSize: 11)),
-          ],
+          children: [Text(elapsed, style: time), Text(left, style: time)],
         ),
       ],
     );
   }
 }
 
+/// Volume entre ses deux haut-parleurs ; plus fin et clair sur fond noir
+/// ([line], nano 4G et 5G).
 class _VolumeBar extends StatelessWidget {
-  const _VolumeBar({super.key, required this.volume});
+  const _VolumeBar({super.key, required this.volume, this.line = false});
 
   final double volume;
+  final bool line;
 
   @override
   Widget build(BuildContext context) {
+    final size = line ? 13.0 : 14.0;
+    final color = line ? const Color(0xFFD5D8DC) : const Color(0xFF4A4F55);
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: line ? CrossAxisAlignment.center : CrossAxisAlignment.start,
       children: [
-        const Icon(Icons.volume_mute_rounded, size: 14, color: Color(0xFF4A4F55)),
+        Icon(Icons.volume_mute_rounded, size: size, color: color),
         const SizedBox(width: 4),
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.only(top: 1),
-            child: SizedBox(height: 12, child: CustomPaint(size: Size.infinite, painter: _BarPainter(volume, false))),
+            padding: EdgeInsets.only(top: line ? 0 : 1),
+            child: SizedBox(height: line ? 8 : 12, child: CustomPaint(size: Size.infinite, painter: _BarPainter(volume, false))),
           ),
         ),
         const SizedBox(width: 4),
-        const Icon(Icons.volume_up_rounded, size: 14, color: Color(0xFF4A4F55)),
+        Icon(Icons.volume_up_rounded, size: size, color: color),
       ],
     );
   }

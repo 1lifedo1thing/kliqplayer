@@ -454,11 +454,6 @@ class _ScrollbarPainter extends CustomPainter {
 
 // --- En lecture --------------------------------------------------------------
 
-String _time(Duration d) {
-  final s = d.inSeconds;
-  return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
-}
-
 /// Pas de pochette sur le Mini : trois lignes centrées et la barre.
 class _NowPlaying extends StatelessWidget {
   const _NowPlaying({required this.player, required this.mode, required this.art});
@@ -539,8 +534,8 @@ class _NowPlaying extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(_time(pos), style: const TextStyle(fontSize: 8.5)),
-            Text('-${_time(remaining.isNegative ? Duration.zero : remaining)}', style: const TextStyle(fontSize: 8.5)),
+            Text(clockTime(pos), style: const TextStyle(fontSize: 8.5)),
+            Text('-${clockTime(remaining.isNegative ? Duration.zero : remaining)}', style: const TextStyle(fontSize: 8.5)),
           ],
         ),
       ],

@@ -187,3 +187,9 @@ const _strings = <String, List<String>>{
   'Bleu (2015)': ['Blue (2015)', 'Azul (2015)', 'Blau (2015)'],
   'Rose (2015)': ['Pink (2015)', 'Rosa (2015)', 'Pink (2015)'],
 };
+
+/// Durée en minutes et secondes : 3:07.
+String clockTime(Duration d) {
+  final s = d.inSeconds;
+  return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+}

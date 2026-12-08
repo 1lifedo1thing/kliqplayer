@@ -175,7 +175,13 @@ class PlayerController extends ChangeNotifier {
   /// Rang de chaque morceau dans [tracks], par identifiant.
   Map<String, int> _byId = const {};
 
-  void _indexTracks() => _byId = {for (var i = 0; i < tracks.length; i++) tracks[i].id: i};
+  /// Des morceaux ont un genre (menu Genres) : vu une fois par bibliothèque, pas à chaque image du menu.
+  bool hasGenres = false;
+
+  void _indexTracks() {
+    _byId = {for (var i = 0; i < tracks.length; i++) tracks[i].id: i};
+    hasGenres = tracks.any((t) => t.genre != null);
+  }
 
   Future<void> loadLibrary() async {
     loading = true;
@@ -447,8 +453,14 @@ class PlayerController extends ChangeNotifier {
       await Future.wait([
         for (final i in todo.skip(k).take(8))
           _source.artwork(tracks[albums[i].firstIndex]).then(
-                (bytes) async => _coverPixels[i] = bytes == null ? null : await shrinkCover(bytes),
-                onError: (_) => _coverPixels[i] = null,
+                (bytes) async {
+                  final pixels = bytes == null ? null : await shrinkCover(bytes);
+                  // (Autre bibliothèque entre-temps : ce numéro est un autre album.)
+                  if (generation == _coverGeneration) _coverPixels[i] = pixels;
+                },
+                onError: (_) {
+                  if (generation == _coverGeneration) _coverPixels[i] = null;
+                },
               ),
       ]);
       if (generation != _coverGeneration) return const []; // autre bibliothèque entre-temps
