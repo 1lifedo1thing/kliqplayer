@@ -63,6 +63,9 @@ class ClassicModel extends DeviceModel {
   String get family => 'classic';
 
   @override
+  Color get coverColor => swatch;
+
+  @override
   String get label => 'Classic';
 
   @override
@@ -132,6 +135,9 @@ class VideoModel extends DeviceModel {
 
   @override
   String get family => 'gen5';
+
+  @override
+  Color get coverColor => swatch;
 
   @override
   String get label => '5e génération';

@@ -184,7 +184,7 @@ void main() {
 
     testWidgets('en lecture', (tester) async {
       await _show(tester, DeviceStage(player: _player(index: 5, playing: false, position: const Duration(minutes: 1, seconds: 23)), initial: model));
-      await _key(tester, LogicalKeyboardKey.arrowDown, 3);
+      await _key(tester, LogicalKeyboardKey.arrowDown, 4); // (après « Morceau au hasard (couleur) »)
       await _key(tester, LogicalKeyboardKey.enter); // En lecture
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/classic_now_playing.png'));
       await _key(tester, LogicalKeyboardKey.arrowDown); // volume
@@ -204,7 +204,7 @@ void main() {
 
     testWidgets('en lecture : étoiles, puis aléatoire', (tester) async {
       await _show(tester, DeviceStage(player: _player(index: 5, position: const Duration(minutes: 1, seconds: 23)), initial: model));
-      await _key(tester, LogicalKeyboardKey.arrowDown, 3);
+      await _key(tester, LogicalKeyboardKey.arrowDown, 4);
       await _key(tester, LogicalKeyboardKey.enter); // En lecture
       await _key(tester, LogicalKeyboardKey.enter); // recherche dans le morceau
       await _key(tester, LogicalKeyboardKey.enter); // note
@@ -309,7 +309,7 @@ void main() {
         tester,
         DeviceStage(player: _player(index: 5, position: const Duration(minutes: 1, seconds: 23)), initial: const VideoModel()),
       );
-      await _key(tester, LogicalKeyboardKey.arrowDown, 3);
+      await _key(tester, LogicalKeyboardKey.arrowDown, 4);
       await _key(tester, LogicalKeyboardKey.enter); // En lecture
       await _key(tester, LogicalKeyboardKey.enter); // recherche dans le morceau
       await _key(tester, LogicalKeyboardKey.enter); // pochette

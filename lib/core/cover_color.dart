@@ -6,7 +6,7 @@ import 'package:flutter/painting.dart';
 
 import 'library.dart';
 
-/// Couleur au hasard (nano 4G et 5G) : chaque teinte retient à peu près
+/// Couleur au hasard : chaque teinte retient à peu près
 /// cette part des albums (au moins [coverMatchTarget]) : son seuil se durcit
 /// quand beaucoup de pochettes ont sa couleur (argent, orange), et
 /// s'assouplit quand elle est rare (violet, vert), entre [coverMatchLow] et
@@ -77,24 +77,26 @@ double coverShare(Uint8List rgba, Color color) {
   return count == 0 ? 0 : match / count;
 }
 
-/// Les morceaux des [albums] dans un ordre qui fait varier les pochettes,
-/// plutôt qu'un vrai hasard : un morceau de chaque album à tour de rôle
-/// (albums et morceaux mélangés à chaque tour), sans le même album deux fois
-/// de suite tant qu'il en reste d'autres.
+/// Les morceaux des [albums] au hasard, sans le même album deux fois de
+/// suite tant qu'il en reste d'autres. Chaque morceau restant a la même
+/// chance (pas de tours d'un morceau par album) : les gros albums
+/// s'écoulent au rythme des petits, au lieu de se retrouver seuls à la fin.
+/// Deux fois de suite le même album seulement quand c'est inévitable.
 List<Track> spreadAlbums(List<List<Track>> albums, [math.Random? random]) {
   final r = random ?? math.Random();
   final piles = [for (final a in albums) if (a.isNotEmpty) [...a]..shuffle(r)];
   final out = <Track>[];
   List<Track>? last;
   while (piles.isNotEmpty) {
-    piles.shuffle(r);
-    // L'album qui a fini le tour précédent ne commence pas celui-ci.
-    if (piles.length > 1 && identical(piles.first, last)) piles.add(piles.removeAt(0));
-    for (final p in piles) {
-      out.add(p.removeLast());
-    }
-    last = piles.last;
-    piles.removeWhere((p) => p.isEmpty);
+    final open = piles.length > 1 ? [for (final p in piles) if (!identical(p, last)) p] : piles;
+    final left = piles.fold(0, (n, p) => n + p.length);
+    // Un album qui fait plus de la moitié du reste passe tout de suite : sinon,
+    // il finirait par jouer deux fois de suite.
+    var k = r.nextInt(open.fold(0, (n, p) => n + p.length));
+    final pile = open.where((p) => p.length * 2 > left).firstOrNull ?? open.firstWhere((p) => (k -= p.length) < 0);
+    out.add(pile.removeLast());
+    last = pile;
+    if (pile.isEmpty) piles.remove(pile);
   }
   return out;
 }

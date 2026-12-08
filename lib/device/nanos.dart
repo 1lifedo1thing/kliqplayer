@@ -125,6 +125,9 @@ class Nano2Model extends DeviceModel {
   String get family => 'nano2';
 
   @override
+  Color get coverColor => swatch;
+
+  @override
   String get label => 'Nano 2G';
 
   @override
@@ -225,9 +228,6 @@ class Nano4Model extends DeviceModel {
   Color get coverColor => color.base;
 
   @override
-  List<Color> get coverPalette => [for (final c in nano4Colors) c.base];
-
-  @override
   Size get size => _size;
 
   @override
@@ -320,9 +320,6 @@ class Nano5Model extends DeviceModel {
 
   @override
   Color get coverColor => color.base;
-
-  @override
-  List<Color> get coverPalette => [for (final c in nano5Colors) c.base];
 
   @override
   Size get size => _size;

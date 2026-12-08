@@ -35,11 +35,22 @@ void main() {
     for (var seed = 0; seed < 50; seed++) {
       final out = spreadAlbums([album('a', 5), album('b', 2), album('c', 3)], math.Random(seed));
       expect(out.map((t) => t.id).toSet().length, 10, reason: 'chaque morceau une fois');
-      // Les deux premiers tours (b s'épuise après) passent par tous les albums.
+      // (Au-delà, a peut rester seul.)
       for (var i = 1; i < 6; i++) {
         expect(out[i].album, isNot(out[i - 1].album), reason: 'graine $seed, rang $i');
       }
     }
+  });
+
+  test('le gros album ne se retrouve pas seul à la fin', () {
+    List<Track> album(String name, int n) => [for (var i = 0; i < n; i++) Track(id: '$name$i', title: '$name$i', artist: '', album: name)];
+    // Par tours d'un morceau par album, les trois derniers étaient toujours de a.
+    var tail = 0;
+    for (var seed = 0; seed < 200; seed++) {
+      final out = spreadAlbums([album('a', 6), album('b', 3), album('c', 3)], math.Random(seed));
+      tail += out.reversed.takeWhile((t) => t.album == out.last.album).length;
+    }
+    expect(tail / 200, lessThan(2));
   });
 
   test('seuil propre à chaque teinte : ~10 % de la bibliothèque, entre 12 et 70 % de la pochette', () {

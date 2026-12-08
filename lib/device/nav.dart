@@ -587,10 +587,10 @@ class DeviceNav extends ChangeNotifier {
 
   void transitionDone() => leaving = null;
 
-  /// Teinte du baladeur en main, s'il a Couleur au hasard (nano 4G et 5G).
+  /// Teinte du baladeur en main, s'il a Couleur au hasard.
   Color? get coverColor => _coverColor;
 
-  /// Toutes les teintes du modèle en main (voir DeviceModel.coverPalette).
+  /// Toutes les teintes de la famille en main (voir _coverPalette).
   List<Color> coverPalette = const [];
   Color? _coverColor;
 

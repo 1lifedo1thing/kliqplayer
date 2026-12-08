@@ -433,6 +433,9 @@ class Nano1Model extends DeviceModel {
   String get family => 'nano1';
 
   @override
+  Color get coverColor => swatch;
+
+  @override
   String get label => 'Nano 1G';
 
   @override

@@ -59,13 +59,9 @@ abstract class DeviceModel {
         CableSide.design => designJackOnTop,
       };
 
-  /// Teinte à laquelle assortir les pochettes (Couleur au hasard, nano 4G
-  /// et 5G) ; null : pas de Couleur au hasard sur ce modèle.
+  /// Teinte à laquelle assortir les pochettes (Couleur au hasard, sur les
+  /// modèles à écran à partir du nano 1G) ; null : pas de Couleur au hasard.
   Color? get coverColor => null;
-
-  /// Toutes les teintes du modèle (Couleur au hasard) : chaque pochette va
-  /// au moins à l'une d'elles.
-  List<Color> get coverPalette => const [];
 
   /// Verrou (Hold) sur la tranche, purement décoratif : on le voit, il ne
   /// fait rien.

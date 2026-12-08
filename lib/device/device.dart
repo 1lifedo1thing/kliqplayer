@@ -50,6 +50,10 @@ part 'device_window.dart';
 /// le verrou, comme sur les autres.
 bool _shuffles(DeviceModel m) => !m.hasScreen;
 
+/// Toutes les teintes de la famille de [m] (Couleur au hasard) : chaque
+/// pochette va au moins à l'une d'elles.
+List<Color> _coverPalette(DeviceModel m) => {for (final x in deviceModels) if (x.family == m.family) x.swatch}.toList();
+
 
 /// Tous les modèles et leurs teintes, dans l'ordre du tiroir : par date de
 /// sortie.
@@ -150,7 +154,7 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
   /// Navigation dans les menus : elle appartient à la scène, pas à
   /// l'appareil, si bien qu'en changeant de baladeur on reste sur le même écran.
   late final DeviceNav _nav = DeviceNav(widget.player, look: _model.look)
-    ..coverPalette = _model.coverPalette
+    ..coverPalette = _coverPalette(_model)
     ..coverColor = _model.coverColor;
   @override
   bool get _remember => widget.initial == null;
@@ -1170,7 +1174,7 @@ class _DeviceStageState extends State<DeviceStage> with SingleTickerProviderStat
       _anchor = Rect.fromCenter(center: anchor.center, width: m.size.width * k, height: m.size.height * k);
     }
     _nav.fitLook(m.look);
-    _nav.coverPalette = m.coverPalette;
+    _nav.coverPalette = _coverPalette(m);
     _nav.coverColor = m.coverColor;
     widget.player.setForcedShuffle(_shuffles(m));
     if (m.size != _model.size && _geoShown != null) {

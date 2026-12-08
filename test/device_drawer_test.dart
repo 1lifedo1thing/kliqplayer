@@ -410,6 +410,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown); // (après « Morceau au hasard (couleur) »)
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await _settle(tester);
     final classic = find.byWidgetPredicate((w) => w is DeviceBody && w.model is ClassicModel);
