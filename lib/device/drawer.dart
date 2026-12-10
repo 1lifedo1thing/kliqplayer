@@ -1126,9 +1126,10 @@ class _TrayPainter extends CustomPainter {
       bottomRight: const Radius.circular(8),
     );
 
-    // Ombre portée du tiroir.
+    // Ombre portée du tiroir, rentrée côté façade : flou 18 = ~45 px de portée,
+    // la fenêtre n'a que 14 px de marge et la couperait net.
     canvas.drawRRect(
-      outer.shift(const Offset(-6, 10)),
+      RRect.fromRectAndRadius(Rect.fromLTRB(all.left + 34, all.top + 10, all.right, all.bottom + 10), const Radius.circular(8)),
       Paint()
         ..color = Colors.black.withValues(alpha: 0.45)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18),
