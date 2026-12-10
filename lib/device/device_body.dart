@@ -56,6 +56,7 @@ class _DeviceBodyState extends State<DeviceBody> {
     _endHold();
     _ledTimer?.cancel();
     _focus.dispose();
+    _body?.image?.dispose();
     super.dispose();
   }
 
@@ -246,9 +247,15 @@ class _DeviceBodyState extends State<DeviceBody> {
     }
   }
 
+  _CachedBody? _body;
+
   @override
   Widget build(BuildContext context) {
     final m = widget.model;
+    if (_body?.model != m) {
+      _body?.image?.dispose();
+      _body = _CachedBody(m);
+    }
     final wheelRect = Rect.fromCircle(center: m.wheelCenter, radius: m.wheel.radius);
     final glass = m.glass;
     return Focus(
@@ -276,7 +283,7 @@ class _DeviceBodyState extends State<DeviceBody> {
                 onPanCancel: () => _grabbed ? widget.onHoldEnd?.call() : null,
                 // Couche à part : un appui (bouton, molette, verrou) ne fait pas
                 // redessiner le boîtier, ni ses ombres floues.
-                child: RepaintBoundary(child: CustomPaint(painter: m.body)),
+                child: RepaintBoundary(child: CustomPaint(painter: _body)),
               ),
             ),
             ?_holdTouch(m),
@@ -436,4 +443,48 @@ class _HardButtonState extends State<_HardButton> {
       },
     );
   }
+}
+
+/// Le boîtier, dessiné une fois dans une image puis recopié : rejoué tel quel
+/// à chaque image (dégradés, clips, flous), il coûtait jusqu'à 8 ms (nano).
+class _CachedBody extends CustomPainter {
+  _CachedBody(this.model);
+
+  final DeviceModel model;
+  ui.Image? image;
+
+  /// Comme le Classic : 3 × la taille de base, pour rester net agrandi.
+  static const _resolution = 3.0;
+
+  /// Les ombres portées débordent sous le boîtier (au plus ~106 px, vintage).
+  static const _margin = 112.0;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final img = image ??= _render(size);
+    canvas.drawImageRect(
+      img,
+      Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+      (Offset.zero & size).inflate(_margin),
+      Paint()..filterQuality = FilterQuality.medium,
+    );
+  }
+
+  ui.Image _render(Size size) {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder)
+      ..scale(_resolution)
+      ..translate(_margin, _margin);
+    model.body.paint(canvas, size);
+    final picture = recorder.endRecording();
+    final img = picture.toImageSync(
+      ((size.width + 2 * _margin) * _resolution).round(),
+      ((size.height + 2 * _margin) * _resolution).round(),
+    );
+    picture.dispose();
+    return img;
+  }
+
+  @override
+  bool shouldRepaint(covariant _CachedBody old) => old.model != model;
 }
